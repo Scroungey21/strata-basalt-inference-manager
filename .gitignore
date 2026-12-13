@@ -1,10 +1,24 @@
+# Python and editor leftovers
 __pycache__/
 *.pyc
 .vscode/
-_strata-test-quarantine/
-_restore-point-before-retrofit.zip
-.design/
+.claude/
+
+# Your own data and partial downloads
 *.part
 gui-session.json
 gui-state*.json
-.claude/
+
+# Maintainer-only: handoff notes, agent rules, design records, structure checker, scratch
+AGENTS.md
+HANDOFF.md
+handoff.json
+ARCHITECTURE.md
+DECISIONS.md
+architecture-rules.json
+tools/
+docs/reference.md
+.design/
+_strata-test-quarantine/
+_restore-point-before-retrofit.zip
+dist/

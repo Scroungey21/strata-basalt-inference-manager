@@ -10,7 +10,7 @@ A Windows app that installs, launches and watches the Strata Q4-Lite and Basalt 
 
 You need Windows 10 or 11 and Python 3.10 or newer with Tcl/Tk. There is nothing to `pip install` and no Node.js step.
 
-1. Download or clone this folder to a place that stays put, for example `C:\Tools\Local-Inference-Manager`.
+1. Download `Local-Inference-Manager-0.0.11.zip` from the [latest release](https://github.com/Scroungey21/local-inference-manager/releases/latest) and extract it to a place that stays put, for example `C:\Tools\Local-Inference-Manager`.
 2. Double-click `Strata-Manager.bat`. It starts the manager and opens its page in your browser.
 3. Open **Engines**, then choose **Install or update everything**. Or point it at an engine you already have.
 4. Open **Models**, add the folder that holds your `.strata` or `.basalt` files, and press **Launch**.
@@ -76,19 +76,19 @@ The presets set these. Balanced keeps 15% of VRAM free, Responsive 10%, Performa
 
 ## For developers
 
-The backend is the Python standard library only. The page is one file, `ui/index.html`. Start with [ARCHITECTURE.md](ARCHITECTURE.md) for the map and [DECISIONS.md](DECISIONS.md) for why things are the way they are.
+The backend is the Python standard library only (no packages to install). The page is one file, `ui/index.html`. The Python files sit beside the launcher and each owns one thing: `StrataManager.py` is the app, `EngineProbe.py` and `LiveMonitor.py` feed the Live monitor, `ResourceLimits.py` sets the caps, `ModelDownloads.py` and `RuntimeUpdater.py` are the only places that download.
 
 ```powershell
 python -m unittest discover -s tests      # 130 tests
-python tools/check_discipline.py          # structure rules, 0 errors required
 python StrataManager.py --no-browser --port 18777
 ```
 
-Release notes are in [CHANGELOG.md](CHANGELOG.md); older long-form notes are in [docs/reference.md](docs/reference.md).
+Release notes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Version numbers
 
 `<stable super major>.<major>.<minor><bugfix>`, for example 0.0.11 is stable super major 0, major 0, minor update 1, bugfix 1. The super major number goes to 1 when the owner calls the tool stable. Releases before 0.0.11 used 5.x numbers and keep them in the changelog.
+
 ## License
 
 GPL-3.0. See [LICENSE](LICENSE).
