@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.vscode/
+_strata-test-quarantine/
+_restore-point-before-retrofit.zip
+.design/
+*.part
+gui-session.json
+gui-state*.json
+.claude/

@@ -1,0 +1,32 @@
+{
+  "style": "Ports and adapters, flat layout: one entrance drives services, services drive engine adapters",
+  "roles": {
+    "entrances": { "may_import": ["services", "adapters"], "meaning": "Process start, HTTP API and the manager that owns gui-state.json" },
+    "services":  { "may_import": ["adapters"], "meaning": "One owned capability each: downloads, Basalt setup, runtime installs, benchmarks, router, reports" },
+    "adapters":  { "may_import": [], "meaning": "Talks to engine executables, Python and CUDA on this machine; no manager state" },
+    "screens":   { "may_import": [], "meaning": "The browser UI; reaches the backend only through /api/*" },
+    "tests":     { "may_import": ["entrances", "services", "adapters"], "meaning": "unittest suites and the optional live check", "relaxed": true },
+    "tools":     { "may_import": [], "meaning": "Developer scripts that are not part of the shipped app", "relaxed": true }
+  },
+  "files": {
+    "StrataManager.py": "entrances",
+    "ApiRouter.py": "services",
+    "ApiRoutes.py": "services",
+    "FileDialogs.py": "adapters",
+    "BasaltSetup.py": "services",
+    "DiagnosticsReport.py": "services",
+    "EngineProbe.py": "adapters",
+    "LiveMonitor.py": "services",
+    "ModelDownloads.py": "services",
+    "PerformanceLab.py": "services",
+    "ResourceLimits.py": "services",
+    "RuntimeUpdater.py": "services",
+    "RuntimeAdapters.py": "adapters",
+    "StrataServer.py": "adapters",
+    "ui/index.html": "screens",
+    "tests/*.py": "tests",
+    "tools/*.py": "tools"
+  },
+  "limits": { "function_lines": 30, "file_lines": 400 },
+  "names": { "banned_words": ["utils", "helpers", "common", "misc", "stuff", "temp", "new", "final", "copy", "backup", "v2"] }
+}
