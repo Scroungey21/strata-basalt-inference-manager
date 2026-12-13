@@ -56,7 +56,7 @@ from RuntimeUpdater import install_release as install_runtime_release
 from ModelDownloads import ModelDownloads
 
 APP_NAME = "Local Inference Manager"
-APP_VERSION = "5.8.0"
+APP_VERSION = "0.0.11"
 DEFAULT_PORT = 8081
 # Basalt's Python environment, requirements and CUDA 13 wheels are prepared without
 # user action when a runtime is registered or the manager starts. Default: on.

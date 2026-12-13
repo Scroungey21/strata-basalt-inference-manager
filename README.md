@@ -4,7 +4,7 @@ A Windows app that installs, launches and watches the Strata Q4-Lite and Basalt 
 
 ![Monitor, Live tab: a 3,107-token prompt is read, then the answer is written at about 45 tokens per second, with the input and output text beside the speed chart.](docs/media/live-monitor.gif)
 
-*Recorded from a real Basalt 0.7.3 run (Qwen4 35B-A3B, NVFP4) on an RTX 5060 Ti 16 GB, played at about 1.6x.*
+*Recorded from a real Basalt 0.7.3 run (Qwen4 35B-A3B, NVFP4) on an RTX 5060 Ti 16 GB, played at about 1.8x.*
 
 ## Install
 
@@ -28,7 +28,7 @@ Keep every `.py` file, `Strata-Manager.bat` and the `ui` folder together; the ma
 - GPU, VRAM, power, temperature, CPU and RAM, for the machine and for the engine process
 - a table of finished requests, an event log, and plain hints such as "VRAM is 98% full"
 
-![The model loading in the Live tab: the stage, the percent, the gigabytes read and the VRAM climbing, played at about 4x.](docs/media/model-loading.gif)
+![The model loading in the Live tab: the stage, the percent, the gigabytes read and the VRAM climbing, played at about 5x.](docs/media/model-loading.gif)
 
 The monitor reads the engines' own endpoints (`/metrics`, `/slots`, and each engine's request monitor). It puts nothing between your client and the engine. Request text is kept in the engine's memory only; the manager stores none of it.
 
@@ -86,6 +86,9 @@ python StrataManager.py --no-browser --port 18777
 
 Release notes are in [CHANGELOG.md](CHANGELOG.md); older long-form notes are in [docs/reference.md](docs/reference.md).
 
+## Version numbers
+
+`<stable super major>.<major>.<minor><bugfix>`, for example 0.0.11 is stable super major 0, major 0, minor update 1, bugfix 1. The super major number goes to 1 when the owner calls the tool stable. Releases before 0.0.11 used 5.x numbers and keep them in the changelog.
 ## License
 
 GPL-3.0. See [LICENSE](LICENSE).

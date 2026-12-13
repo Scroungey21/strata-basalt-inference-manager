@@ -1,6 +1,8 @@
 # Changelog
 
-## v5.8.0, live monitor and honest resource limits
+## v0.0.11, live monitor and honest resource limits
+
+Versions now read `<stable super major>.<major>.<minor><bugfix>`: 0.0.11 is minor update 1, bugfix 1. This release was called 5.8.0 under the old scheme; every earlier entry below keeps its old number.
 
 **Monitor**
 - New Live tab on the Monitor page: model loading stage and percent, prompt read (prefill) and answer write (decode) speed with a chart, the active request's progress (queue, prompt read N of M, time to first token, tokens written), what the model received (messages by role), what it is writing (answer and reasoning, streamed), GPU / CPU / RAM / process figures, context use, a request history table, an event log and short factual hints.

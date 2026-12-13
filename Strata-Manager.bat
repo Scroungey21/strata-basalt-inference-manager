@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-title Local Inference Manager v5.8.0
+title Local Inference Manager v0.0.11
 
 rem Prefer the Python Launcher so the GUI uses a predictable Python 3 runtime.
 where py.exe >nul 2>&1

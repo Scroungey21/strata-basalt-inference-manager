@@ -225,7 +225,7 @@ One owner per change, tests after each: `HuggingFaceHub.py` → `ClientIntegrati
 11. There is no git repository. Before a risky refactor, zip the source files first (as `_restore-point-before-retrofit.zip` was made).
 
 
-## v5.8.0 update (2026-12-13)
+## v0.0.11 update (2026-12-13, was 5.8.0; new numbering is super.major.minor+bugfix)
 
 - Added Monitor > Live (`EngineProbe.py`, `LiveMonitor.py`, routes `/api/monitor/*`) and `ResourceLimits.py` (presets now drive real RAM/VRAM reserves; honest limit rows). Both engines were checked on real runs; Basalt loads on first request, Strata's port opens only after load.
 - Still true: never run `strata launch`; no Job Object memory cap; do not force `--mtp`; Basalt ready = `/health` `loaded: true`; engines install only under `managed-runtimes`; state saves use `_state_save_lock`.

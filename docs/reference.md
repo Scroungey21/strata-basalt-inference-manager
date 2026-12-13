@@ -2,12 +2,12 @@
 
 The long-form notes for Local Inference Manager. The short version is in the [README](../README.md).
 
-## v5.8.0
+## v0.0.11 (called 5.8.0 under the old numbering)
 
 - **Live monitor.** Monitor > Live follows the running engine second by second. See the changelog for the list.
 - **Honest resource limits.** Presets now set the real RAM and VRAM reserves; the Limits rows say what is in force. A GPU power cap needs administrator rights and is reported as unavailable without them.
 
-## v5.8.0 live monitor: what was measured
+## v0.0.11 live monitor: what was measured
 
 One machine: RTX 5060 Ti 16 GB, 32 GB RAM, Windows 11. Same Qwen4 35B-A3B model family on both engines, Balanced preset, 32,768-token context.
 

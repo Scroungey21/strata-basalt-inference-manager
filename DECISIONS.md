@@ -58,7 +58,7 @@ Long functions elsewhere (`ApiRouter.start`, `PerformanceLab._worker`, `RuntimeA
 | 2026-12-13 | Loopback calls use an opener with no proxy. | A system proxy without a loopback bypass made readiness probes fail forever. | Low |
 | 2026-12-13 | OpenCode config keys stay `providers` / `package` / `settings` (the v2 schema). | The older docs use `provider` / `npm` / `options`. Both exist; the manager targets the current one. Revisit if users report OpenCode rejecting the file. | Low |
 
-### v5.8.0: live monitor and resource limits
+### v0.0.11 (was 5.8.0): live monitor and resource limits
 
 | Date | Decision | Why | Undo cost |
 |---|---|---|---|
