@@ -22,3 +22,4 @@ docs/reference.md
 _strata-test-quarantine/
 _restore-point-before-retrofit.zip
 dist/
+tests/
