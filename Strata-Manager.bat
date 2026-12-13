@@ -10,10 +10,10 @@ if not errorlevel 1 (
     if errorlevel 1 goto PYTHON_TOO_OLD
     where pyw.exe >nul 2>&1
     if not errorlevel 1 (
-        start "" pyw.exe -3 "%~dp0StrataManager.py"
+        start "" pyw.exe -3 "%~dp0app\StrataManager.py"
         exit /b 0
     )
-    start "Local Inference Manager" /min py.exe -3 "%~dp0StrataManager.py"
+    start "Local Inference Manager" /min py.exe -3 "%~dp0app\StrataManager.py"
     exit /b 0
 )
 
@@ -24,10 +24,10 @@ if not errorlevel 1 (
     if errorlevel 1 goto PYTHON_TOO_OLD
     where pythonw.exe >nul 2>&1
     if not errorlevel 1 (
-        start "" pythonw.exe "%~dp0StrataManager.py"
+        start "" pythonw.exe "%~dp0app\StrataManager.py"
         exit /b 0
     )
-    start "Local Inference Manager" /min python.exe "%~dp0StrataManager.py"
+    start "Local Inference Manager" /min python.exe "%~dp0app\StrataManager.py"
     exit /b 0
 )
 

@@ -17,7 +17,7 @@ You need Windows 10 or 11 and Python 3.10 or newer with Tcl/Tk. There is nothing
 3. Open **Engines**, then choose **Install or update everything**. Or point it at an engine you already have.
 4. Open **Models**, add the folder that holds your `.strata` or `.basalt` files, and press **Launch**.
 
-Keep every `.py` file, `Strata-Manager.bat` and the `ui` folder together; the manager will not start if one is missing.
+The folder holds `Strata-Manager.bat` (the one file you run) and `app`, where the program lives. Keep them together and do not move anything out of `app`.
 
 ## Watch the engine live
 
@@ -78,10 +78,10 @@ The presets set these. Balanced keeps 15% of VRAM free, Responsive 10%, Performa
 
 ## For developers
 
-The backend is the Python standard library only (no packages to install). The page is one file, `ui/index.html`. The Python files sit beside the launcher and each owns one thing: `StrataManager.py` is the app, `EngineProbe.py` and `LiveMonitor.py` feed the Live monitor, `ResourceLimits.py` sets the caps, `ModelDownloads.py` and `RuntimeUpdater.py` are the only places that download.
+The backend is the Python standard library only (no packages to install). All of it is in `app/`; the page is one file, `app/ui/index.html`. Each Python file owns one thing: `StrataManager.py` is the app, `EngineProbe.py` and `LiveMonitor.py` feed the Live monitor, `ResourceLimits.py` sets the caps, `ModelDownloads.py` and `RuntimeUpdater.py` are the only places that download.
 
 ```powershell
-python StrataManager.py --no-browser --port 18777
+python app\StrataManager.py --no-browser --port 18777
 ```
 
 Release notes are in [CHANGELOG.md](CHANGELOG.md).

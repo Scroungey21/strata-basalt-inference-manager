@@ -12,6 +12,9 @@ Versions now read `<stable super major>.<major>.<minor><bugfix>`: 0.0.11 is mino
 - `ResourceLimits.py`: presets now set the real engine reserves (RAM and VRAM) and the CPU and GPU shares, and the Limits rows report what is in force: applied, inactive, unavailable (GPU power cap needs administrator rights) or applies at next start.
 - 95% or more means no limit. Below that the engine also runs at below-normal priority. The power cap is no longer attempted when it would be refused.
 
+**Folder layout**
+- The program now lives in `app/` (all Python files, `ui/` and `VERSION.txt`). The project root holds only `Strata-Manager.bat`, the README, the license, the changelog and `docs/`, so the file to run is obvious. If you extract a new release over an old install, delete the old loose `.py` files and `ui` folder first.
+
 **What was measured** (one machine: RTX 5060 Ti 16 GB, 32 GB RAM, Windows 11; a Qwen4 35B-A3B model on each engine, Balanced preset, 32,768-token context; single runs, not a benchmark)
 - Basalt 0.7.3 (NVFP4) loads on the first request, 42 to 47 s from request to ready. A 3,107-token prompt was read in about 5 s and the answer written at 45 to 50 tok/s (peaks near 70). About 13.5 GB of VRAM in use.
 - Strata Q4-Lite 0.1.79 was ready 42 s after launch (tokenizer cache warm). A 120-token answer was written at about 16 tok/s. About 14.7 GB of VRAM in use.
