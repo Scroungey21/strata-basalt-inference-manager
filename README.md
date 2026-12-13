@@ -1,6 +1,8 @@
-# Local Inference Manager
+# Strata & Basalt Inference Manager
 
-A Windows app that installs, launches and watches the Strata Q4-Lite and Basalt inference engines on your own GPU.
+A Windows GUI that installs, launches and watches the [Strata](https://github.com/Niko1221/Strata) Q4-Lite and [Basalt](https://github.com/jesdga95/basalt) inference engines on your own GPU.
+
+This is an unofficial, third-party tool. It is not made by or affiliated with the Strata or Basalt authors; it only runs their published releases.
 
 ![Monitor, Live tab: a 3,107-token prompt is read, then the answer is written at about 45 tokens per second, with the input and output text beside the speed chart.](docs/media/live-monitor.gif)
 
@@ -10,7 +12,7 @@ A Windows app that installs, launches and watches the Strata Q4-Lite and Basalt 
 
 You need Windows 10 or 11 and Python 3.10 or newer with Tcl/Tk. There is nothing to `pip install` and no Node.js step.
 
-1. Download `Local-Inference-Manager-0.0.11.zip` from the [latest release](https://github.com/Scroungey21/local-inference-manager/releases/latest) and extract it to a place that stays put, for example `C:\Tools\Local-Inference-Manager`.
+1. Download `Strata-Basalt-Inference-Manager-0.0.11.zip` from the [latest release](https://github.com/Scroungey21/strata-basalt-inference-manager/releases/latest) and extract it to a place that stays put, for example `C:\Tools\Strata-Basalt-Inference-Manager`.
 2. Double-click `Strata-Manager.bat`. It starts the manager and opens its page in your browser.
 3. Open **Engines**, then choose **Install or update everything**. Or point it at an engine you already have.
 4. Open **Models**, add the folder that holds your `.strata` or `.basalt` files, and press **Launch**.
@@ -79,7 +81,6 @@ The presets set these. Balanced keeps 15% of VRAM free, Responsive 10%, Performa
 The backend is the Python standard library only (no packages to install). The page is one file, `ui/index.html`. The Python files sit beside the launcher and each owns one thing: `StrataManager.py` is the app, `EngineProbe.py` and `LiveMonitor.py` feed the Live monitor, `ResourceLimits.py` sets the caps, `ModelDownloads.py` and `RuntimeUpdater.py` are the only places that download.
 
 ```powershell
-python -m unittest discover -s tests      # 130 tests
 python StrataManager.py --no-browser --port 18777
 ```
 
