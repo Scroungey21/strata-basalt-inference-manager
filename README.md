@@ -1,42 +1,39 @@
 # Strata & Basalt Inference Manager
 
-A Windows app that installs, runs, and monitors the [Strata Q4-Lite](https://github.com/Niko1221/Strata) and [Basalt](https://github.com/jesdga95/basalt) local inference engines. Use the running model from other apps or chat with it in the built-in coding agent.
+Install [Strata Q4-Lite](https://github.com/Niko1221/Strata) and [Basalt](https://github.com/jesdga95/basalt) on Windows, launch a model, and get a local OpenAI-compatible URL you can use from another app. The manager handles engine setup and shows when the model is ready, how fast it responds, and how much GPU memory it uses.
 
 [Download the Windows ZIP](https://github.com/Scroungey21/strata-basalt-inference-manager/releases/latest) · [Changelog](CHANGELOG.md)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/agent-workspace-dark.png">
-  <img src="docs/media/agent-workspace-light.png" alt="Agent workspace with a completed image prompt, context meter, and saved conversations" width="800">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/overview-dark.png">
+  <img src="docs/media/overview-light.png" alt="Overview shows a running Basalt model, the copyable local API address, GPU memory use, and saved profiles" width="800">
 </picture>
 
-## Install
+## What the manager handles
 
-Use Windows 10 or 11, Python 3.10 or newer with Tcl/Tk, and an engine build that supports your GPU. The manager itself uses the Python standard library.
+- **Engine setup.** Install or update Strata and Basalt from upstream releases with checksum verification, or point the manager at an installation you already have. The manager prepares Basalt's Python dependencies in the runtime's own environment.
+- **Models and repeatable launches.** Import local `.strata` and `.basalt` files or browse and resume supported downloads from Hugging Face. A launch profile saves the model, context size, port, and resource settings you use together.
+- **Client connection.** Copy the active API address once the model is ready. The Connect page can also configure supported clients such as OpenCode, Continue, and Aider.
+- **Resource controls.** Set CPU limits and memory reserves to leave room for the rest of your desktop. Serve shows which settings are active, unavailable, or due to apply on the next launch.
 
-1. [Download and extract the release ZIP](https://github.com/Scroungey21/strata-basalt-inference-manager/releases/latest).
-2. Double-click `Strata-Manager.bat`. Keep the launcher beside the `app` folder.
-3. In **Engines**, install the runtime you want or point the manager to an existing installation.
-4. In **Models**, import a folder containing a `.strata` or `.basalt` model. Select a profile and press **Launch**.
+## Get a model running
 
-## Coding with Agent
+Use Windows 10 or 11, Python 3.10 or newer with Tcl/Tk, and an engine build that supports your GPU.
 
-With a model running, open **Agent**, select **Install OMP**, and choose a project folder. The manager installs its own copy of [oh-my-pi](https://github.com/can1357/oh-my-pi). OMP asks before writing files or running commands. History reopens conversations from the selected workspace.
+1. Extract the [latest Windows ZIP](https://github.com/Scroungey21/strata-basalt-inference-manager/releases/latest) and double-click `Strata-Manager.bat`. Keep the launcher beside the `app` folder.
+2. Open **Engines** and install Strata or Basalt, or select an existing installation.
+3. In **Models**, import a model folder or download a supported model from Hugging Face. Select its profile and press **Launch**.
+4. Watch **Monitor → Live** until the model is ready. Copy the API address from **Overview** or the bottom bar and paste it into your client.
 
-![Agent pauses a turn for approval, then writes the requested project note after Approve is clicked](docs/media/agent-approval.gif)
+## See what the engine is doing
 
-Choose **Add image** or paste a PNG or JPEG when the active model advertises image input. Attach up to four images and 512 KiB total to a message.
+The Live monitor shows whether the model is still loading, a request is queued, the engine is reading the prompt, or it is writing the answer. The same page shows context use, request history, tokens per second, and GPU, VRAM, CPU, and RAM usage.
 
-![Agent attaches a PNG to a question, sends it, and displays the reply](docs/media/agent-image.gif)
-
-The Agent clips use the running manager and OMP with scripted replies from a local test endpoint. Agent currently uses local models. Hosted sign-in is still in development.
-
-## Watch the engine
-
-**Monitor → Live** shows model loading, request history, context use, prompt and answer speeds, and GPU and system usage. This clip was recorded with Basalt 0.7.3 running Qwen4 35B-A3B in NVFP4 on an RTX 5060 Ti 16 GB, played at about 1.8×.
+![Basalt reports startup stages and loading progress in the Live monitor](docs/media/model-loading.gif)
 
 ![Basalt reads a 3,107-token prompt and writes the answer as token rates and memory usage update](docs/media/live-monitor.gif)
 
-**Serve** shows the active endpoint and which resource limits have taken effect. **Connect** configures clients including OpenCode, Continue and Aider. **Models → Hugging Face** finds and downloads supported model files. LAN sharing is optional. On Basalt, peers on a shared endpoint can read request-monitor data, including prompts.
+The live inference demo uses Basalt 0.7.3 and Qwen4 35B-A3B in NVFP4 on an RTX 5060 Ti 16 GB. Playback is about 1.8×. LAN sharing is optional. On Basalt, peers on a shared endpoint can read request-monitor data, including prompts.
 
 ## Files on your PC
 
@@ -48,6 +45,14 @@ Profiles, logs, managed runtimes and Agent sessions live under `%LOCALAPPDATA%\S
 python app\StrataManager.py --no-browser --port 18777
 ```
 
-The Python modules, `app/VERSION.txt`, and `app/ui/index.html` ship together. `AgentRuntime.py` owns the managed OMP process. `AgentBridge.py` and `AgentProtocol.py` handle RPC, and `AgentJournals.py` reads its session history.
+Keep the Python modules, `app/VERSION.txt`, and `app/ui/index.html` together in `app/`. The manager uses the Python standard library.
 
 This is an unofficial project independent of the Strata and Basalt authors. The manager code is [GPL-3.0](LICENSE). Engine and OMP downloads use their upstream licenses.
+
+## Optional coding agent
+
+Once a local model is running, **Agent** can install managed [oh-my-pi](https://github.com/can1357/oh-my-pi) and work in a project folder you choose. It reopens saved workspace sessions and asks before writes and commands. Models that advertise image input can accept PNG and JPEG attachments. Hosted sign-in is still in development.
+
+The clips below show the running manager and OMP with scripted replies from a local test endpoint.
+
+[Watch an Agent tool approval](docs/media/agent-approval.gif) · [Watch an image attachment](docs/media/agent-image.gif) · [See the Agent workspace](docs/media/agent-workspace-dark.png)
