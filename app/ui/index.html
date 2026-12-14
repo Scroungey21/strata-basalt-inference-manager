@@ -400,6 +400,10 @@ details.panel[open] > summary::after, .disclosure[open] > summary::before { tran
 .cell-main { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .cell-sub { display: block; color: var(--muted); font-size: var(--text-small); overflow-wrap: anywhere; }
 .path { font-family: var(--font-mono); font-size: var(--text-small); color: var(--muted); overflow-wrap: anywhere; }
+.profile-files { display: grid; margin-block: var(--space-3); }
+.profile-file { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-1) var(--space-2); padding-block: var(--space-2); border-block-end: 1px solid var(--line); }
+.profile-file dt { font-weight: var(--weight-medium); }
+.profile-file .path { grid-column: 1 / -1; }
 .delta-better { color: var(--ok-ink); font-weight: var(--weight-medium); }
 .delta-worse { color: var(--warn-ink); font-weight: var(--weight-medium); }
 
@@ -686,6 +690,80 @@ details.panel[open] > summary::after, .disclosure[open] > summary::before { tran
   .live-compact.live-two tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .live-compact td.live-span { grid-column: 1 / -1; }
 }
+/* Agent workspace: setup, transcript, and composer. */
+.agent-page { max-width: 1160px; }
+.agent-gate { max-width: 720px; margin-inline: auto; }
+.agent-gate .panel-body, .agent-approval { display: grid; gap: var(--space-3); }
+.agent-page :is(button, a.btn, summary) { min-height: 44px; }
+.agent-page .btn { white-space: normal; }
+.agent-status-line, .agent-controls, .agent-composer-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3);
+}
+.agent-status-line { justify-content: space-between; }
+.agent-identity, .agent-path, .agent-notice, .agent-queue, .agent-choice { overflow-wrap: anywhere; }
+.agent-chat { display: flex; flex-direction: column; height: var(--agent-chat-height, 440px); }
+.agent-workspace-body { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); grid-template-areas: "chat"; gap: var(--space-4); }
+.agent-workspace-body:has(.agent-side:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(250px, 310px); grid-template-areas: "chat options"; align-items: start; }
+.agent-chat { grid-area: chat; }
+.agent-side { grid-area: options; min-width: 0; max-height: var(--agent-chat-height, 440px); overflow: auto; }
+.agent-side-body, .agent-side-list, .agent-side-item { display: grid; gap: var(--space-2); min-width: 0; }
+.agent-side-list { margin: 0; padding: 0; list-style: none; }
+.agent-side-item { padding: var(--space-2) 0; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; }
+.agent-side-item .btn { justify-self: start; }
+.agent-side .actions { justify-content: flex-start; }
+.agent-side button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+.agent-tree-item { padding-inline-start: calc(min(var(--tree-depth, 0), 7) * var(--space-2)); }
+.agent-toolbar-model { text-align: start; line-height: var(--leading-tight); overflow-wrap: anywhere; }
+.agent-transcript { flex: 1 1 0; min-height: 100px; overflow: auto; padding: var(--space-5) var(--space-4); background: var(--bg); }
+.agent-transcript-list, .agent-content { max-width: 760px; margin-inline: auto; min-width: 0; }
+.agent-transcript-list { padding: 0; list-style: none; display: grid; gap: var(--space-4); }
+.agent-row { min-width: 0; }
+.agent-row-title { font-size: var(--text-small); font-weight: var(--weight-strong); color: var(--muted); margin-block-end: var(--space-1); }
+.agent-bubble, .agent-details, .agent-approval { padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.agent-row-user .agent-bubble { background: var(--sunken); }
+.agent-output { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent-bubble { padding: var(--space-3) var(--space-4); }
+.agent-details summary { align-content: center; cursor: pointer; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.agent-details .agent-output, .agent-approval .agent-output { font: var(--text-table)/var(--leading-body) var(--font-mono); }
+.agent-details .agent-output { margin-block-end: var(--space-2); }
+.agent-details > .agent-error { color: var(--bad-ink); }
+.agent-tool-running::after { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
+.agent-details + .agent-bubble, .agent-bubble + .agent-details { margin-block-start: var(--space-2); }
+.agent-approval { border-color: var(--warn-line); border-inline-start: 3px solid var(--warn-ink); }
+.agent-approval.agent-question { border-color: var(--line); }
+.agent-approval-title { font-size: var(--text-base); }
+.agent-approval-area { max-height: min(32dvh, 280px, max(108px, calc(var(--agent-chat-height, 440px) - 244px))); overflow: auto; display: grid; gap: var(--space-2); }
+.agent-composer { position: relative; border-top: 1px solid var(--line); padding: var(--space-3) var(--space-4); }
+.agent-composer .agent-content { display: grid; gap: var(--space-2); }
+.agent-composer-field { position: relative; }
+.agent-composer-field textarea { display: block; width: 100%; min-height: 52px; max-height: 128px; resize: vertical; }
+.agent-images { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0; margin: 0; list-style: none; }
+.agent-image { display: flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-small); }
+.agent-image img { width: 36px; height: 36px; flex: none; object-fit: contain; }
+.agent-image-name { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-composer-bar .agent-hint { flex: 1 1 auto; }
+.agent-context { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-size: var(--text-small); }
+.agent-context meter, #agentInstallProgress { accent-color: var(--meter-fill); }
+.agent-context meter { width: 72px; height: 12px; }
+#agentInstallProgress { width: 100%; }
+.agent-palette { position: absolute; inset: auto 0 calc(100% + var(--space-2)); max-height: min(260px, 42dvh); overflow: auto; z-index: 3;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: var(--shadow-pop); }
+.agent-palette p { padding: var(--space-2) var(--space-3); }
+.agent-palette ul { padding: var(--space-1); margin: 0; list-style: none; }
+.agent-choice { display: grid; align-content: center; min-height: 44px; padding: var(--space-2) var(--space-3); cursor: pointer; border-radius: var(--radius-small); }
+.agent-choice[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.agent-choice:hover { background: var(--hover); }
+.agent-jump { align-self: center; margin: var(--space-1); }
+.agent-error { color: var(--bad-ink); }
+@media (max-width: 1080px) {
+  .agent-workspace-body:has(.agent-side:not([hidden])) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "options" "chat"; }
+  .agent-side { max-height: min(48dvh, 360px); }
+}
+@media (max-width: 640px) {
+  .agent-chat { height: auto; }
+  .agent-transcript { flex: none; height: min(42dvh, 440px); }
+  .agent-composer-bar .agent-hint { flex-basis: 100%; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
@@ -707,6 +785,7 @@ details.panel[open] > summary::after, .disclosure[open] > summary::before { tran
       <a href="#serve" data-page="serve" title="Serve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span class="nav-text">Serve</span></a>
       <a href="#connect" data-page="connect" title="Connect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 12h5l5-6M12 12l5 6"/></svg><span class="nav-text">Connect</span></a>
       <a href="#monitor" data-page="monitor" title="Monitor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V5m0 14h18"/><path d="m6 15 4-5 3 3 5-7"/></svg><span class="nav-text">Monitor</span></a>
+      <a href="#agent" data-page="agent" title="Agent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-5 3v-3H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="m7 8 3 3-3 3m6 0h4"/></svg><span class="nav-text">Agent</span></a>
     </nav>
   </aside>
 
@@ -748,8 +827,8 @@ details.panel[open] > summary::after, .disclosure[open] > summary::before { tran
               <p id="ovModelName" class="figure-name">No model selected</p>
               <p id="ovModelPath" class="help">Pick a profile in Models, or import a model folder.</p>
               <div class="endpoint">
-                <div class="endpoint-text"><span class="label">OpenAI-compatible endpoint</span><code id="ovEndpoint" class="endpoint-url">http://127.0.0.1:8081/v1</code></div>
-                <button type="button" class="btn" id="ovCopyEndpointBtn">Copy</button>
+                <div class="endpoint-text"><span class="label" id="ovEndpointLabel">Local endpoint</span><code id="ovEndpoint" class="endpoint-url">No endpoint configured</code></div>
+                <button type="button" class="btn" id="ovCopyEndpointBtn" hidden>Copy</button>
               </div>
               <div id="ovLanRow" class="endpoint" hidden>
                 <div class="endpoint-text"><span class="label">LAN relay</span><code id="ovLanEndpoint" class="endpoint-url">Not enabled</code></div>
@@ -814,7 +893,7 @@ details.panel[open] > summary::after, .disclosure[open] > summary::before { tran
               <div id="modelDetails" class="panel-body"><div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div></div>
             </section>
           </div>
-          <section class="panel" aria-labelledby="companionsHeading">
+          <section class="panel" id="profileCompanions" aria-labelledby="companionsHeading" hidden>
             <div class="panel-head"><div class="panel-title"><h2 id="companionsHeading">Companion files</h2><p class="panel-note">Attach files your model pack keeps in other folders. Saved to the profile straight away.</p></div></div>
             <div class="panel-body">
               <div class="form-grid">
@@ -1565,6 +1644,108 @@ details.panel[open] > summary::after, .disclosure[open] > summary::before { tran
         </div>
       </div>
     </section>
+    <!-- ======== Agent ======== -->
+    <section class="destination agent-page" data-page="agent" aria-labelledby="pageTitle" hidden>
+      <div class="stack">
+        <p id="agentLoading" class="muted" role="status">Checking Agent status…</p>
+        <section class="panel agent-gate" id="agentInstall" aria-labelledby="agentInstallTitle" hidden>
+          <div class="panel-head"><h2 id="agentInstallTitle">Install the coding agent</h2><span id="agentVersion" class="tag mono"></span></div>
+          <div class="panel-body">
+            <p>OMP is a coding agent that works in a folder you choose and uses your local model. It asks before writing files or running commands.</p>
+            <div class="agent-controls"><button type="button" class="btn btn-primary" id="agentInstallBtn">Install OMP</button></div>
+            <p id="agentInstallStatus" class="muted" role="status" hidden></p>
+            <progress id="agentInstallProgress" max="100" aria-label="OMP installation progress" hidden></progress>
+          </div>
+        </section>
+        <section class="panel agent-gate" id="agentModelGate" aria-labelledby="agentModelGateTitle" hidden>
+          <div class="panel-head"><h2 id="agentModelGateTitle">Start a model first</h2></div>
+          <div class="panel-body">
+            <p>Agent uses the model running in the manager.</p>
+            <div class="agent-controls"><a class="btn btn-primary" href="#serve">Go to Serve</a></div>
+          </div>
+        </section>
+        <section class="panel" id="agentWorkspace" aria-labelledby="agentWorkspaceTitle" hidden>
+          <div class="panel-head agent-status-line">
+            <div class="panel-title"><h2 id="agentWorkspaceTitle">Workspace</h2><p class="panel-note agent-path" id="agentPath">Choose a project folder.</p></div>
+            <div class="agent-controls">
+              <button type="button" class="btn" id="agentBrowse">Choose folder</button>
+              <button type="button" class="btn btn-primary" id="agentStart">Start agent</button>
+              <button type="button" class="btn" id="agentHistory" data-agent-panel="history" aria-expanded="false" aria-controls="agentSide" hidden>History</button>
+              <button type="button" class="btn" id="agentNewSession" hidden>New session</button>
+              <button type="button" class="btn btn-danger" id="agentDisconnect" hidden>Stop agent</button>
+            </div>
+          </div>
+          <div class="panel-body agent-status-line">
+            <div class="agent-controls agent-identity">
+              <strong id="agentModelName"></strong>
+              <button type="button" class="btn agent-toolbar-model" id="agentModelPicker" data-agent-panel="model" aria-expanded="false" aria-controls="agentSide" hidden></button>
+              <span class="tag">Local model</span><span class="tag">Asks before writes and commands</span>
+            </div>
+            <div class="agent-controls">
+              <button type="button" class="btn btn-quiet" id="agentSettings" data-agent-panel="settings" aria-expanded="false" aria-controls="agentSide" hidden>Session settings</button>
+              <button type="button" class="btn btn-quiet" id="agentActivity" data-agent-panel="activity" aria-expanded="false" aria-controls="agentSide" hidden>Activity</button>
+            </div>
+            <div class="agent-context" id="agentContext" hidden><meter id="agentMeter" aria-label="Context used" min="0" max="100"></meter><span id="agentContextText" class="num"></span></div>
+          </div>
+          <div id="agentEngineChange" class="panel-body agent-controls" hidden><p id="agentEngineNote" class="agent-notice"></p><button type="button" class="btn" id="agentRestart">Restart agent</button></div>
+          <div id="agentExit" class="panel-body" hidden>
+            <p id="agentExitText" class="agent-error" role="status"></p>
+            <details class="agent-details disclosure" id="agentExitDetails" hidden><summary>Diagnostic output</summary><pre id="agentStderr" class="agent-output"></pre></details>
+          </div>
+        </section>
+        <div class="agent-workspace-body" id="agentWorkspaceBody" hidden>
+        <aside class="panel agent-side" id="agentSide" aria-labelledby="agentSideTitle" hidden>
+          <div class="panel-head"><h2 id="agentSideTitle" tabindex="-1"></h2><button type="button" class="btn btn-quiet" id="agentSideClose">Close</button></div>
+          <div class="panel-body agent-side-body">
+            <div class="actions" id="agentHistoryModes" role="group" aria-label="History view" hidden>
+              <button type="button" class="btn" data-agent-history="saved" aria-pressed="true">Saved sessions</button>
+              <button type="button" class="btn" data-agent-history="tree" aria-pressed="false">Session tree</button>
+            </div>
+            <div class="actions" id="agentActivityModes" role="group" aria-label="Activity view" hidden>
+              <button type="button" class="btn" data-agent-activity="agents" aria-pressed="true">Subagents</button>
+              <button type="button" class="btn" data-agent-activity="plan" aria-pressed="false">Plan</button>
+              <button type="button" class="btn" data-agent-activity="changes" aria-pressed="false">Changes</button>
+            </div>
+            <p id="agentSideStatus" class="muted" role="status" hidden></p>
+            <div id="agentSideContent" class="agent-side-body"></div>
+          </div>
+        </aside>
+        <section id="agentChat" class="panel agent-chat" aria-label="Agent chat" hidden>
+          <div id="agentTranscript" class="agent-transcript" tabindex="0" aria-label="Scroll conversation">
+            <p id="agentEmpty" class="agent-content muted">Ask about your project or open Commands to see what the agent can do.</p>
+            <ol id="agentMessages" class="agent-transcript-list" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation"></ol>
+          </div>
+          <p id="agentCompletedMessage" class="visually-hidden" role="status"></p>
+          <button type="button" class="btn agent-jump" id="agentJump" hidden>Jump to latest</button>
+          <form class="agent-composer" id="agentComposer" aria-label="Message composer">
+            <div class="agent-content">
+              <div id="agentApprovals" class="agent-approval-area" role="region" aria-label="Pending questions" tabindex="0" hidden></div>
+              <p id="agentApprovalStatus" class="visually-hidden" role="status"></p>
+              <p id="agentQueueStatus" class="agent-queue muted" hidden></p>
+              <ul id="agentImages" class="agent-images" aria-label="Attached images" hidden></ul>
+              <div class="agent-composer-field">
+                <textarea class="input" id="agentInput" rows="2" maxlength="400000" role="combobox" aria-label="Message to the agent" aria-expanded="false" aria-autocomplete="list" aria-controls="agentCommandList" aria-describedby="agentInputHelp" placeholder="Message the agent or type / for commands"></textarea>
+                <div class="agent-palette" id="agentPalette" hidden><p id="agentPaletteNote" class="muted" role="status" hidden></p><ul id="agentCommandList" role="listbox" aria-label="Agent commands"></ul></div>
+              </div>
+              <div class="agent-composer-bar">
+                <button type="button" class="btn btn-quiet" id="agentCommands" aria-expanded="false" aria-controls="agentPalette">/ Commands</button>
+                <button type="button" class="btn btn-quiet" id="agentMention" aria-label="Mention a workspace file">@ File</button>
+                <button type="button" class="btn btn-quiet" id="agentAddImages" aria-describedby="agentImageLimit" hidden>Add image</button>
+                <span id="agentImageLimit" class="visually-hidden">PNG or JPEG, up to 4 images and 512 KiB total.</span>
+                <input type="file" id="agentImageInput" accept="image/png,image/jpeg" multiple hidden>
+                <p id="agentInputHelp" class="agent-hint help">Enter to send · Shift+Enter for a new line</p>
+                <span id="agentTurnStatus" class="tag" role="status">Ready</span>
+                <button type="button" class="btn" id="agentQueue" hidden>Queue</button>
+                <button type="button" class="btn btn-danger" id="agentAbort" hidden>Stop turn</button>
+                <button type="submit" class="btn btn-primary" id="agentSend" disabled>Send</button>
+              </div>
+            </div>
+          </form>
+        </section>
+        </div>
+        <p id="agentActionError" class="agent-error agent-notice" role="alert" hidden></p>
+      </div>
+    </section>
   </main>
 
   <footer class="dock">
@@ -1634,10 +1815,10 @@ const POLL_INTERVAL_MS = 2500;
 // The backend closes itself after 180 s without an authorised request
 // (StrataManager._idle_shutdown_watch), so a hidden tab still pings, just rarely.
 const HIDDEN_HEARTBEAT_MS = 60000;
-const PAGE_TITLES = { overview: 'Overview', models: 'Models', downloads: 'Downloads', engines: 'Engines', serve: 'Serve', connect: 'Connect', monitor: 'Monitor' };
+const PAGE_TITLES = { overview: 'Overview', models: 'Models', downloads: 'Downloads', engines: 'Engines', serve: 'Serve', connect: 'Connect', monitor: 'Monitor', agent: 'Agent' };
 // Old page names (#gallery, #runtimes, #inference ...) stay valid: the Python side and the docs link to them.
 const ROUTES = {
-  overview: ['overview', null], downloads: ['downloads', null],
+  overview: ['overview', null], downloads: ['downloads', null], agent: ['agent', null],
   models: ['models', 'profiles'], profiles: ['models', 'profiles'], library: ['models', 'library'], gallery: ['models', 'gallery'],
   engines: ['engines', 'runtimes'], runtimes: ['engines', 'runtimes'], updates: ['engines', 'updates'],
   serve: ['serve', 'inference'], inference: ['serve', 'inference'], router: ['serve', 'router'],
@@ -1779,8 +1960,14 @@ function tagHtml(text, tone = '') {
 }
 
 function setTag(element, text, tone = '') {
-  element.textContent = text;
-  element.className = 'tag' + (tone ? ' tag-' + tone : '');
+  setText(element, text);
+  const className = 'tag' + (tone ? ' tag-' + tone : '');
+  if (element.className !== className) element.className = className;
+}
+
+function setText(element, value) {
+  const text = String(value ?? '');
+  if (element.textContent !== text) element.textContent = text;
 }
 
 function progressHtml(percent, label, thin = false) {
@@ -1953,7 +2140,7 @@ function renderWithPollFlag(fromPoll, render) {
 
 /* ==================== Navigation ==================== */
 // The one place that switches destination and tab (ARCHITECTURE.md points here).
-function setPage(page, tab = null, focusTitle = false) {
+function setPage(page, tab = null, focusTitle = false, replace = false) {
   if (page !== activePage) window.scrollTo(0, 0);
   activePage = page;
   if (tab) activeTabs[page] = tab;
@@ -1973,16 +2160,37 @@ function setPage(page, tab = null, focusTitle = false) {
   $('pageTitle').textContent = PAGE_TITLES[page];
   document.title = `${PAGE_TITLES[page]} - Local Inference Manager`;
   const hash = currentTab || page;
-  if (location.hash.slice(1) !== hash) history.replaceState(null, '', `${location.pathname}${location.search}#${hash}`);
+  if (location.hash.slice(1) !== hash) {
+    const url = `${location.pathname}${location.search}#${hash}`;
+    if (replace) history.replaceState(null, '', url);
+    else history.pushState(null, '', url);
+  }
+  revealActiveNavigation();
   if (focusTitle) $('pageTitle').focus();
   renderPage();
   refreshVisibleData(false);
   liveSync();
+  if (page === 'agent') agentFitWorkspace();
 }
 
 function routeFromHash() {
-  const route = ROUTES[location.hash.slice(1)];
-  if (route) setPage(route[0], route[1]);
+  const route = ROUTES[location.hash.slice(1)] || ROUTES.overview;
+  const active = document.activeElement;
+  const destination = active?.closest('.destination');
+  const panel = active?.closest('[data-tab-panel]');
+  const focusTitle = Boolean((destination && destination.dataset.page !== route[0]) || (panel && panel.dataset.tabPanel !== route[1]));
+  setPage(route[0], route[1], focusTitle, true);
+}
+
+function revealActiveNavigation() {
+  const link = document.querySelector('.nav a[aria-current="page"]');
+  if (!link) return;
+  const nav = link.parentElement;
+  if (nav.scrollWidth <= nav.clientWidth) return;
+  const bounds = nav.getBoundingClientRect();
+  const item = link.getBoundingClientRect();
+  if (item.left < bounds.left) nav.scrollLeft += item.left - bounds.left - 8;
+  if (item.right > bounds.right) nav.scrollLeft += item.right - bounds.right + 8;
 }
 
 function renderPage() {
@@ -2087,11 +2295,12 @@ function renderShell() {
   $('navDownloadCount').textContent = activeTransferCount() || '';
   const state = serverState(server);
   setTag($('runStateTag'), state.word, state.tone);
-  $('runModel').textContent = server.running ? (server.profileName || 'Model') : (profile?.Name || 'No model selected');
+  setText($('runModel'), server.running ? (server.profileName || 'Model') : (profile?.Name || 'No model selected'));
   $('runModel').title = server.running ? `${server.runtimeName || 'Engine'}, PID ${server.pid}, up ${formatUptime(server.uptime)}` : '';
   setTag($('managerTag'), 'Manager connected', 'ok');
-  $('dockEndpoint').textContent = server.running ? server.baseUrl : 'No active endpoint';
-  $('dockCopyBtn').hidden = !server.running;
+  const endpoint = activeEndpoint(server);
+  setText($('dockEndpoint'), endpoint || 'No active endpoint');
+  $('dockCopyBtn').hidden = !endpoint;
   const runningMode = RESOURCE_NAMES[server.resource?.name] || 'balanced';
   $('runtimeResourceSelect').value = server.running ? runningMode : (profile?.ResourceMode || 'balanced');
   $('runtimeResourceSelect').disabled = !profile && !server.running;
@@ -2131,6 +2340,10 @@ function renderRunControls() {
 }
 
 /* ==================== Overview ==================== */
+function activeEndpoint(server) {
+  return server.running && server.ready && !server.paused ? server.baseUrl || '' : '';
+}
+
 function renderOverview() {
   const server = appState.server || {};
   const hardware = appState.hardware || {};
@@ -2140,9 +2353,14 @@ function renderOverview() {
   $('ovModelName').textContent = shown?.Name || 'No model selected';
   $('ovModelPath').textContent = shown?.Model || 'Pick a profile in Models, or import a model folder.';
   $('ovModelPath').className = shown?.Model ? 'path' : 'help';
-  $('ovEndpoint').textContent = server.running ? server.baseUrl : `http://127.0.0.1:${shown?.EnginePort || 8081}/v1`;
+  const endpoint = activeEndpoint(server);
+  const configured = server.running ? server.baseUrl : (shown?.Model ? `http://127.0.0.1:${shown.EnginePort || 8081}/v1` : '');
+  setText($('ovEndpointLabel'), endpoint ? 'Active OpenAI-compatible endpoint' : 'Configured endpoint');
+  setText($('ovEndpoint'), endpoint || configured || 'No endpoint configured');
+  $('ovCopyEndpointBtn').hidden = !endpoint;
   $('ovLanRow').hidden = !(server.running && server.lanRequested);
   $('ovLanEndpoint').textContent = server.lanUrl || server.lanMessage || 'LAN relay requested but not ready';
+  $('ovCopyLanBtn').hidden = !(endpoint && server.lanReady && server.lanUrl);
   $('ovServerFacts').hidden = !server.running;
   if (server.running) {
     patchRegion($('ovServerFacts'), server, serverFactsHtml);
@@ -2235,18 +2453,24 @@ function renderProfilesTab() {
   if (!profile) setTag($('modelValidationTag'), 'No selection');
   else if (/\.(strata|basalt)$/i.test(String(profile.Model || ''))) setTag($('modelValidationTag'), 'Main model found', 'ok');
   else setTag($('modelValidationTag'), 'Main model missing', 'warn');
+  $('profileCompanions').hidden = !isStrataProfile(profile) || !profiles.some(saved => saved.Id === profile.Id);
   $('componentPle').value = profile?.Ple || '';
   $('componentMtp').value = profile?.Mtp || '';
   $('componentVision').value = profile?.Vision || '';
 }
 
+function isStrataProfile(profile) {
+  return Boolean(profile?.Id && /\.strata$/i.test(profile.Model || ''));
+}
+
 function modelDetailsHtml(profile) {
   if (!profile) return emptyHtml('No profile selected', 'Select a saved profile, or import a model folder to see its files.');
-  const roles = [['Main model', profile.Model], ['PLE lookup GGUF', profile.Ple], ['MTP companion', profile.Mtp], ['Vision companion', profile.Vision], ['Loop adapter', profile.Loop]];
-  const rows = roles.map(([role, file]) => `<tr><td data-label="Role">${esc(role)}</td><td data-label="File" class="path">${esc(file || 'Not attached')}</td><td class="cell-actions" data-label="State">${file ? tagHtml('Attached', 'ok') : tagHtml('Optional')}</td></tr>`).join('');
+  const roles = [['Main model', profile.Model]];
+  if (isStrataProfile(profile)) roles.push(['PLE lookup GGUF', profile.Ple], ['MTP companion', profile.Mtp], ['Vision companion', profile.Vision], ['Loop adapter', profile.Loop]);
+  const rows = roles.map(([role, file]) => `<div class="profile-file"><dt>${esc(role)}</dt><dd>${file ? tagHtml('Attached', 'ok') : tagHtml('Optional')}</dd><dd class="path">${esc(file || 'Not attached')}</dd></div>`).join('');
   return `<p class="figure-name">${esc(pathName(profile.Model) || 'Main model not set')}</p>
     <p class="path">${esc(profile.Folder || '')}</p>
-    <div class="table-wrap mt-3"><table class="table table-responsive"><thead><tr><th scope="col">Role</th><th scope="col">File</th><th scope="col" class="cell-actions">State</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <dl class="profile-files">${rows}</dl>
     <dl class="facts mt-3"><dt>Context maximum</dt><dd class="num">${Number(profile.ContextMax || 0).toLocaleString()} tokens</dd><dt>Detected from</dt><dd>${esc(profile.ContextSource || 'unknown source')}</dd></dl>
     <div class="actions mt-4">
       <a class="btn" href="#inference">Configure</a>
@@ -3212,24 +3436,33 @@ async function chooseResourceMode(mode, fromServeForm) {
   }
 }
 
-// Serve "Browse" fills the draft; Models "Browse" saves the companion straight away.
-async function pickFile(role, saveNow) {
+// Serve "Browse" fills the launch draft.
+async function pickFile(role) {
   const extensions = role === 'ple' ? ['.gguf'] : role === 'loop' ? ['.strata', '.safetensors'] : ['.strata'];
   const fields = { ple: ['Ple', 'plePath'], mtp: ['Mtp', 'mtpPath'], vision: ['Vision', 'visionPath'], loop: ['Loop', 'loopPath'] };
   const picked = await api('/api/dialog/file', { extensions });
   if (!picked.path) return;
-  if (!saveNow) {
-    $(fields[role][1]).value = picked.path;
-    if (role === 'vision') $('visionEnabled').checked = true;
-    if (role === 'loop') $('loopEnabled').checked = true;
-    markServeDirty();
-    return;
+  $(fields[role][1]).value = picked.path;
+  if (role === 'vision') $('visionEnabled').checked = true;
+  if (role === 'loop') $('loopEnabled').checked = true;
+  markServeDirty();
+}
+
+async function attachProfileCompanion(role) {
+  const profile = appState?.profile;
+  if (!isStrataProfile(profile) || $('profileCompanions').hidden) return;
+  const field = { ple: 'Ple', mtp: 'Mtp', vision: 'Vision' }[role];
+  const buttons = [...document.querySelectorAll('[data-attach-file]')];
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    const { profile: saved } = await api('/api/profiles/attach-companion', { id: profile.Id, role });
+    if (!saved) return;
+    if (saved.Id !== profile.Id || !saved[field]) throw new Error('The profile did not save the selected companion.');
+    await refreshState();
+    notify(`${{ ple: 'PLE lookup', mtp: 'MTP', vision: 'Vision' }[role]} companion attached to ${saved.Name || 'the profile'}.`);
+  } finally {
+    buttons.forEach(button => { button.disabled = false; });
   }
-  const profile = { ...(appState?.profile || {}) };
-  profile[fields[role][0]] = picked.path;
-  const saved = await api('/api/profiles/save', { profile });
-  applyState(saved.state);
-  notify(`${fields[role][0]} companion attached.`);
 }
 
 async function changeMainModel() {
@@ -3766,12 +3999,12 @@ function liveVisible() {
 }
 
 // One self-rescheduling timer per name. run() returning false ends that loop; a slow answer only delays it.
-function liveLoop(name, delay, run) {
+function liveLoop(name, delay, run, visible = liveVisible) {
   const loop = liveLoops[name] || (liveLoops[name] = { timer: null, busy: false });
   if (loop.timer || loop.busy) return;
   const step = async () => {
     loop.timer = null;
-    if (!liveVisible()) return;
+    if (!visible()) return;
     loop.busy = true;
     let again = true;
     try {
@@ -3781,18 +4014,23 @@ function liveLoop(name, delay, run) {
     } finally {
       loop.busy = false;
     }
-    if (again && liveVisible() && !loop.timer) loop.timer = setTimeout(step, delay);
+    if (again && visible() && !loop.timer) loop.timer = setTimeout(step, delay);
   };
   loop.timer = setTimeout(step, 0);
 }
 
-// Called by setPage and visibilitychange: runs the loops only while Monitor > Live is on screen.
+// Called by setPage and visibilitychange: only the visible destination keeps timers.
 function liveSync() {
+  for (const [name, loop] of Object.entries(liveLoops)) {
+    if (name.startsWith('agent') ? agentVisible() : liveVisible()) continue;
+    clearTimeout(loop.timer);
+    loop.timer = null;
+  }
+  if (agentVisible()) {
+    liveLoop('agentStatus', 1500, agentStatusTick, agentVisible);
+    if (agent.pid) liveLoop('agentEvents', 500, agentEventsTick, () => agentVisible() && Boolean(agent.pid));
+  }
   if (!liveVisible()) {
-    for (const loop of Object.values(liveLoops)) {
-      clearTimeout(loop.timer);
-      loop.timer = null;
-    }
     return;
   }
   const opening = !liveLoops.snapshot || (!liveLoops.snapshot.timer && !liveLoops.snapshot.busy);
@@ -3809,6 +4047,1192 @@ async function liveGet(path) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/* ==================== Agent ==================== */
+const AGENT_IMAGE_LIMIT = 512 * 1024;
+const AGENT_IMAGE_COUNT = 4;
+const AGENT_IMAGE_TYPES = ['image/png', 'image/jpeg'];
+
+const agent = {
+  status: null, pid: 0, cursor: 0, busy: false, waiting: false, workspace: '', model: '',
+  action: '', sending: false, aborting: false, exit: '', epoch: 0, statusEpoch: 0, turnSeq: 0, waitSeq: 0,
+  messages: new Map(), tools: new Map(), dialogs: new Map(), answering: new Set(), answered: new Set(),
+  commands: null, loadingCommands: false, palette: [], selected: -1, dismissed: false, detailsDirty: true,
+  sessionId: '', mentioning: false, images: [], readingImages: false,
+  panel: { name: '', history: 'saved', activity: 'agents', version: 0, dirty: false, loading: false, pending: false, signature: null },
+};
+
+function agentVisible() {
+  return activePage === 'agent' && document.visibilityState === 'visible';
+}
+
+function agentText(id, value) {
+  setText($(id), value);
+}
+
+function agentError(message = '') {
+  agentText('agentActionError', message);
+  $('agentActionError').hidden = !message;
+}
+
+function agentNode(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+async function agentRpc(type, payload = {}) {
+  return (await api('/api/agent/request', { type, payload })).data;
+}
+
+async function agentStatusTick() {
+  if (['start', 'stop', 'restart', 'new'].includes(agent.action)) return;
+  const request = ++agent.statusEpoch;
+  try {
+    const status = await liveGet('/api/agent/status');
+    if (!agentVisible() || request !== agent.statusEpoch) return;
+    agentApplyStatus(status);
+    if (agent.pid && agent.detailsDirty && !agent.action) await agentRefreshDetails();
+    if (agent.pid && (agent.panel.dirty || agent.panel.name === 'activity')) await agentLoadPanel(true);
+  } catch (error) {
+    if (agentVisible() && request === agent.statusEpoch && !agent.status) {
+      agentText('agentLoading', `Couldn't check Agent status. Retrying… ${error.message}`);
+    }
+  }
+}
+
+function agentApplyStatus(status) {
+  const before = agent.pid;
+  const session = status.session || {};
+  const pid = session.ready ? session.pid : 0;
+  if (pid && pid !== before) agentOpenSession(status, pid);
+  if (!pid && before) {
+    if (!['stop', 'restart'].includes(agent.action) && !agent.exit) agent.exit = 'The agent stopped unexpectedly.';
+    agent.epoch++;
+    agentClosePanel(false);
+    agentRenderQueue({ steering: [], followUp: [] });
+    agentResetTools('Interrupted');
+  }
+  agent.status = status;
+  agent.pid = pid;
+  if (!pid || session.lastSeq >= agent.turnSeq) {
+    agent.busy = Boolean(pid && session.busy);
+    agent.turnSeq = session.lastSeq || 0;
+    if (agent.busy || !pid) agent.waiting = false;
+  }
+  if (pid && status.engine?.ready && !status.engineChanged) agent.model = agentModelLabel(status);
+  agentRenderStatus();
+  agentRenderDialogs(pid ? session.dialogs || [] : []);
+  liveSync();
+}
+
+function agentModelLabel(status) {
+  const server = appState?.server;
+  const kind = server?.modelId === status.engine?.modelId ? server?.runtimeKind : '';
+  return [kind && engineLabel(kind), status.engine?.modelId].filter(Boolean).join(' · ');
+}
+
+function agentOpenSession(status, pid) {
+  agent.epoch++;
+  agent.pid = pid;
+  agent.model = status.engineChanged ? '' : agentModelLabel(status);
+  agent.exit = '';
+  agent.cursor = status.session.sessionStartSeq || 0;
+  agent.turnSeq = 0;
+  agent.waiting = false;
+  agentRenderQueue({ steering: [], followUp: [] });
+  agent.commands = null;
+  agent.sessionId = '';
+  agent.detailsDirty = true;
+  agent.answered.clear();
+  agentClearTranscript();
+  agentRenderContext(null);
+}
+
+function agentRenderStatus() {
+  const status = agent.status;
+  if (!status) return;
+  const installed = status.installed;
+  const engineReady = status.engine?.ready;
+  const workspace = agent.workspace || status.workspace;
+  const history = $('agentMessages').childElementCount > 0;
+  $('agentLoading').hidden = true;
+  $('agentInstall').hidden = installed;
+  $('agentModelGate').hidden = !installed || !!agent.pid || engineReady;
+  $('agentWorkspace').hidden = !installed || !(agent.pid || engineReady || agent.exit);
+  $('agentChat').hidden = !(agent.pid || history);
+  $('agentWorkspaceBody').hidden = $('agentChat').hidden;
+  $('agentComposer').hidden = !agent.pid;
+  agentText('agentPath', workspace || 'Choose a project folder.');
+  agentText('agentModelName', agent.pid || agent.exit ? agent.model || 'Local model' : agentModelLabel(status));
+  $('agentModelName').hidden = Boolean(agent.pid);
+  agentText('agentModelPicker', agent.model || 'Local model');
+  for (const id of ['agentHistory', 'agentSettings', 'agentModelPicker', 'agentActivity']) $(id).hidden = !agent.pid;
+  $('agentContext').hidden = !agent.pid || !$('agentContextText').textContent;
+  $('agentBrowse').hidden = Boolean(agent.pid);
+  $('agentBrowse').disabled = Boolean(agent.action);
+  $('agentStart').hidden = Boolean(agent.pid) || !engineReady;
+  $('agentStart').disabled = !workspace || Boolean(agent.action);
+  agentText('agentStart', agent.action === 'start' ? 'Starting…' : 'Start agent');
+  $('agentDisconnect').hidden = !agent.pid;
+  $('agentDisconnect').disabled = Boolean(agent.action);
+  agentText('agentDisconnect', agent.action === 'stop' ? 'Stopping…' : 'Stop agent');
+  $('agentNewSession').hidden = !agent.pid;
+  $('agentEngineChange').hidden = !agent.pid || (engineReady && !status.engineChanged);
+  $('agentRestart').hidden = !engineReady;
+  $('agentRestart').disabled = Boolean(agent.action);
+  agentText('agentEngineNote', engineReady ? 'The model changed. Restart the agent to use it.' : 'The model stopped. Start a model in Serve to continue.');
+  agentRenderInstall(status);
+  agentRenderExit(status.session || {});
+  agentRenderControls();
+}
+
+function agentRenderInstall(status) {
+  const job = status.install || {};
+  const installing = agent.action === 'install' || job.status === 'running';
+  const progress = $('agentInstallProgress');
+  $('agentInstallBtn').disabled = installing;
+  progress.hidden = !installing;
+  if (job.totalBytes) progress.value = Math.min(100, Math.max(0, Number(job.percent) || 0));
+  else progress.removeAttribute('value');
+  agentText('agentVersion', status.pinnedVersion);
+  const transfer = job.totalBytes ? `${formatBytes(job.bytes || 0)} of ${formatBytes(job.totalBytes)} · ${Math.round(progress.value)}%` : '';
+  const note = job.status === 'error' ? job.error || 'Install failed.' : [job.stage || 'Starting installation…', transfer].filter(Boolean).join(' · ');
+  $('agentInstallStatus').hidden = !installing && job.status !== 'error';
+  $('agentInstallStatus').classList.toggle('agent-error', job.status === 'error');
+  agentText('agentInstallStatus', note);
+  agentText('agentInstallBtn', job.status === 'error' && !installing ? 'Retry installation' : 'Install OMP');
+}
+
+function agentRenderExit(session) {
+  const error = !agent.pid && (session.error || agent.exit);
+  const diagnostics = (session.stderrTail || []).join('\n');
+  $('agentExit').hidden = !error;
+  $('agentExitDetails').hidden = !diagnostics;
+  agentText('agentExitText', error || '');
+  agentText('agentStderr', error ? diagnostics : '');
+}
+
+function agentRenderControls() {
+  const busy = agent.busy || agent.waiting;
+  const ready = Boolean(agent.pid && agent.status?.engine?.ready && !agent.status.engineChanged && !agent.action && !agent.panel.pending);
+  const vision = agentImageCapable();
+  const input = $('agentInput');
+  const imageDraft = agent.images.length > 0;
+  const disabled = !ready || agent.sending || agent.readingImages || (imageDraft && !vision) || (!imageDraft && !input.value.trim());
+  input.disabled = !ready;
+  $('agentCommands').disabled = !ready;
+  $('agentMention').disabled = !ready || agent.mentioning;
+  $('agentAddImages').hidden = !vision;
+  $('agentAddImages').disabled = !ready || agent.readingImages || agent.sending || agent.images.length >= AGENT_IMAGE_COUNT;
+  for (const button of $('agentImages').querySelectorAll('button')) button.disabled = agent.sending;
+  $('agentSend').disabled = disabled;
+  $('agentQueue').disabled = disabled;
+  $('agentQueue').hidden = !busy;
+  $('agentAbort').hidden = !busy;
+  $('agentAbort').disabled = !agent.pid || Boolean(agent.action) || agent.aborting;
+  $('agentNewSession').disabled = !agentCanChange();
+  for (const node of $('agentSide').querySelectorAll('[data-agent-mutate]')) node.disabled = !agentCanChange();
+  agentText('agentSend', busy ? 'Steer' : 'Send');
+  agentText('agentTurnStatus', agent.aborting ? 'Stopping turn…' : (busy ? (agent.dialogs.size ? 'Waiting for an answer' : 'Working') : (ready ? 'Ready' : 'Unavailable')));
+  let hint = busy ? 'Enter to steer · Queue to send after this turn' : 'Enter to send · Shift+Enter for a new line';
+  if (imageDraft && !vision) hint = 'Remove the draft images to send with this model.';
+  agentText('agentInputHelp', hint);
+  if (!ready && !$('agentPalette').hidden) agentClosePalette();
+}
+
+function agentRenderContext(usage) {
+  const tokens = Number(usage?.tokens);
+  const limit = Number(usage?.contextWindow);
+  const valid = Number.isFinite(tokens) && tokens >= 0 && limit > 0;
+  const percent = valid ? Math.round(tokens / limit * 100) : 0;
+  $('agentMeter').value = Math.min(100, percent);
+  agentText('agentContextText', valid ? `${tokens.toLocaleString()} / ${limit.toLocaleString()} tokens · ${percent}%` : '');
+  $('agentContext').hidden = !valid || !agent.pid;
+}
+
+async function agentRefreshDetails() {
+  const epoch = agent.epoch;
+  agent.detailsDirty = false;
+  try {
+    const state = await agentRpc('get_state');
+    if (epoch !== agent.epoch || !agentVisible()) return;
+    if (agent.sessionId && state?.sessionId && agent.sessionId !== state.sessionId) agentClearTranscript();
+    agent.sessionId = state?.sessionId || '';
+    if (!agent.model && state?.model?.id) {
+      agent.model = state.model.id;
+      agentText('agentModelName', agent.model);
+      agentText('agentModelPicker', agent.model);
+    }
+    agentRenderContext(state?.contextUsage);
+    agentRenderQueue(state?.queuedMessages);
+  } catch {
+    if (epoch === agent.epoch) agent.detailsDirty = true;
+  } finally {
+    if (epoch === agent.epoch && !agentVisible()) agent.detailsDirty = true;
+  }
+}
+
+async function agentEventsTick() {
+  const epoch = agent.epoch;
+  const cursor = agent.cursor;
+  try {
+    const batch = await liveGet(`/api/agent/events?since=${cursor}`);
+    if (!agentVisible() || epoch !== agent.epoch || cursor !== agent.cursor) return;
+    const follow = agentAtEnd();
+    if (batch.reset) {
+      agentClearTranscript();
+      agentNotice('Some older updates expired. Showing the available conversation updates.');
+      agent.detailsDirty = true;
+    }
+    for (const { seq, frame } of batch.events) agentRenderFrame(frame, seq);
+    agent.cursor = batch.next;
+    agentFinishScroll(follow);
+    agentRenderControls();
+  } catch {
+    // Retain the cursor on transport failure so the next poll can retry.
+  }
+}
+
+function agentAtEnd() {
+  const node = $('agentTranscript');
+  return node.scrollHeight - node.scrollTop - node.clientHeight < 32;
+}
+
+function agentFinishScroll(follow = false) {
+  const transcript = $('agentTranscript');
+  if (follow) transcript.scrollTop = transcript.scrollHeight;
+  $('agentJump').hidden = agentAtEnd();
+}
+
+function agentClearTranscript() {
+  $('agentMessages').replaceChildren();
+  $('agentEmpty').hidden = false;
+  $('agentJump').hidden = true;
+  agentText('agentCompletedMessage', '');
+  agent.messages.clear();
+  agent.tools.clear();
+}
+
+function agentAddRow(row, discard) {
+  const list = $('agentMessages');
+  row.agentDiscard = discard;
+  list.append(row);
+  $('agentEmpty').hidden = true;
+  if (list.childElementCount > 400) {
+    const oldest = list.firstElementChild;
+    oldest.agentDiscard?.();
+    oldest.remove();
+  }
+}
+
+function agentNotice(text) {
+  if (typeof text === 'string' && text) agentAddRow(agentNode('li', 'agent-row agent-notice muted', text));
+}
+
+function agentRenderFrame(frame, seq) {
+  const type = frame?.type || '';
+  if (type.startsWith('message_')) return agentMessageFrame(frame);
+  if (type.startsWith('tool_execution_')) return agentToolFrame(frame);
+  if (type === 'queue_update') return agentRenderQueue(frame);
+  if (type === 'bridge_session_reset') {
+    agent.sessionId = '';
+    agent.detailsDirty = true;
+    agent.panel.dirty = true;
+    agentClearTranscript();
+    agentRenderQueue({ steering: [], followUp: [] });
+    agentRenderContext(null);
+    return;
+  }
+  if (type === 'bridge_session_history') {
+    for (const [index, message] of frame.messages.entries()) {
+      agentMessageFrame({ type: 'message_end', messageId: `restored-${index}`, message });
+    }
+    return;
+  }
+  if (type === 'available_commands_update') {
+    if (Array.isArray(frame.commands)) agent.commands = frame.commands;
+    else agent.commands = null;
+    if (!$('agentPalette').hidden) agentRenderPalette();
+  }
+  if (type === 'agent_start' || type === 'session_settled' || type === 'prompt_result') agentTrackTurn(frame, seq);
+  if (['bridge_notice', 'notice', 'extension_error'].includes(type)) agentNotice(frame.message || frame.error);
+  if (type === 'extension_ui_request' && frame.method === 'notify') agentNotice(frame.message);
+  if (type === 'bridge_exit') {
+    agent.exit = `The agent exited (code ${frame.code}).`;
+    agentNotice(agent.exit);
+    agentResetTools('Interrupted');
+  }
+}
+
+function agentTrackTurn(frame, seq) {
+  const { type } = frame;
+  if (seq > agent.waitSeq) agent.waiting = false;
+  if (seq > agent.turnSeq && type !== 'prompt_result') {
+    agent.turnSeq = seq;
+    agent.busy = type === 'agent_start';
+    agent.waiting = false;
+  }
+  if (type === 'session_settled' || type === 'prompt_result') {
+    agent.detailsDirty = true;
+    agent.panel.dirty = true;
+  }
+  if (type === 'prompt_result' && frame.status === 'error') agentNotice(frame.error?.message || 'The model returned an error.');
+  if (type === 'prompt_result' && frame.status === 'aborted') agentNotice('Turn stopped.');
+  if (type === 'session_settled') agentResetTools('Interrupted');
+}
+
+function agentRenderQueue(snapshot) {
+  if (!snapshot) return;
+  const lists = [snapshot.steering, snapshot.followUp];
+  if (!lists.some(Array.isArray)) return;
+  const [steering, followUp] = lists.map(values => Array.isArray(values) ? values.length : 0);
+  const note = [steering && `${steering} to steer`, followUp && `${followUp} queued`].filter(Boolean).join(' · ');
+  agentText('agentQueueStatus', note);
+  $('agentQueueStatus').hidden = !note;
+}
+
+function agentMessageFrame(frame) {
+  const { message, messageId, type } = frame;
+  if (!messageId || !['user', 'assistant'].includes(message?.role)) return;
+  if (type === 'message_start' && message.role === 'assistant') return;
+  const patch = frame.assistantMessageEvent;
+  const blocks = typeof message.content === 'string' ? [{ type: 'text', text: message.content }] : message.content;
+  if (type === 'message_update' && !Array.isArray(blocks)) {
+    if (patch?.type === 'start' && agent.messages.has(messageId)) agentMessageSnapshot(agent.messages.get(messageId), []);
+    else if (/^(text|thinking)_(start|delta|end)$/.test(patch?.type || '')) agentMessageDelta(agentMessageRow(messageId, message.role), patch);
+    return;
+  }
+  if (!Array.isArray(blocks)) return;
+  if (!agent.messages.has(messageId) && !blocks.some(block => agentBlockText(block))) return;
+  const row = agentMessageRow(messageId, message.role);
+  agentMessageSnapshot(row, blocks);
+  if (type === 'message_end' && message.role === 'assistant' && agent.busy) {
+    const answer = blocks.filter(block => block.type === 'text').map(agentBlockText).join('\n').trim();
+    if (answer) agentText('agentCompletedMessage', `Agent: ${answer}`);
+  }
+  if (type === 'message_end' && !row.blocks.size) {
+    row.node.remove();
+    agent.messages.delete(messageId);
+  }
+}
+
+function agentMessageRow(id, role) {
+  if (agent.messages.has(id)) return agent.messages.get(id);
+  const node = agentNode('li', `agent-row agent-row-${role}`);
+  const heading = agentNode('p', 'agent-row-title', role === 'user' ? 'You' : 'Agent');
+  node.append(heading);
+  const row = { node, blocks: new Map() };
+  agent.messages.set(id, row);
+  agentAddRow(node, () => agent.messages.delete(id));
+  return row;
+}
+
+function agentBlockText(block) {
+  if (block?.type === 'text') return typeof block.text === 'string' ? block.text : '';
+  if (block?.type === 'thinking') return typeof block.thinking === 'string' ? block.thinking : '';
+  if (block?.type === 'image') return 'Image attachment';
+  return '';
+}
+
+function agentMessageBlock(row, index, kind) {
+  const existing = row.blocks.get(index);
+  if (existing?.kind === kind) return existing;
+  existing?.node.remove();
+  const thinking = kind === 'thinking';
+  const node = agentNode(thinking ? 'details' : 'div', thinking ? 'agent-details disclosure' : 'agent-bubble');
+  const text = agentNode('p', 'agent-output');
+  if (thinking) node.append(agentNode('summary', '', 'Thinking'));
+  node.append(text);
+  const later = [...row.blocks].filter(([key]) => key > index).sort(([a], [b]) => a - b)[0];
+  row.node.insertBefore(node, later?.[1].node || null);
+  const block = { kind, node, text };
+  row.blocks.set(index, block);
+  return block;
+}
+
+function agentMessageDelta(row, patch) {
+  const [kind, phase] = patch.type.split('_');
+  const index = patch.contentIndex ?? 0;
+  if (phase === 'start') return;
+  const { text } = agentMessageBlock(row, index, kind);
+  if (phase === 'delta' && typeof patch.delta === 'string') {
+    if (text.firstChild) text.firstChild.appendData(patch.delta);
+    else text.textContent = patch.delta;
+  }
+  if (phase === 'end' && typeof patch.content === 'string' && patch.content !== text.textContent) text.textContent = patch.content;
+}
+
+function agentMessageSnapshot(row, blocks) {
+  for (const [index, block] of row.blocks) {
+    if (agentBlockText(blocks[index])) continue;
+    block.node.remove();
+    row.blocks.delete(index);
+  }
+  blocks.forEach((block, index) => {
+    const content = agentBlockText(block);
+    if (!content) return;
+    const { text } = agentMessageBlock(row, index, block.type);
+    if (text.textContent !== content) text.textContent = content;
+  });
+}
+
+function agentToolFrame(frame) {
+  const id = frame.toolCallId;
+  if (!id) return;
+  const tool = agent.tools.get(id) || agentToolRow(id, frame.toolName);
+  if (frame.args != null) tool.args.textContent = agentToolText(frame.args);
+  const output = frame.result ?? frame.partialResult;
+  if (output != null) tool.output.textContent = agentToolText(output);
+  if (frame.type === 'tool_execution_end') agentToolStatus(tool, frame.isError ? 'Failed' : 'Done');
+}
+
+function agentToolText(value) {
+  if (typeof value === 'string') return value;
+  const content = value?.content;
+  if (Array.isArray(content)) {
+    const text = content.filter(block => block.type === 'text').map(block => block.text).join('\n');
+    return text || 'No text output.';
+  }
+  return JSON.stringify(value, null, 2);
+}
+
+function agentToolRow(id, name = 'Tool') {
+  const row = agentNode('li', 'agent-row');
+  const card = agentNode('details', 'agent-details disclosure');
+  const summary = agentNode('summary', 'agent-tool-running', `${name} · Running…`);
+  const args = agentNode('pre', 'agent-output');
+  const output = agentNode('pre', 'agent-output');
+  card.append(summary, args, output);
+  row.append(card);
+  const tool = { name, summary, args, output, running: true };
+  agent.tools.set(id, tool);
+  agentAddRow(row, () => agent.tools.delete(id));
+  return tool;
+}
+
+function agentToolStatus(tool, status) {
+  tool.summary.textContent = `${tool.name} · ${status}`;
+  tool.summary.classList.remove('agent-tool-running');
+  tool.summary.classList.toggle('agent-error', status === 'Failed');
+  tool.running = false;
+}
+
+function agentResetTools(status) {
+  for (const tool of agent.tools.values()) if (tool.running) agentToolStatus(tool, status);
+}
+
+function agentRenderDialogs(dialogs) {
+  const current = new Set(dialogs.map(dialog => dialog.id));
+  let focused = false;
+  for (const [id, card] of agent.dialogs) {
+    if (current.has(id) && !agent.answered.has(id)) continue;
+    focused ||= card.contains(document.activeElement);
+    card.remove();
+    agent.dialogs.delete(id);
+  }
+  for (const id of agent.answered) if (!current.has(id)) agent.answered.delete(id);
+  for (const dialog of dialogs) {
+    if (!agent.dialogs.has(dialog.id) && !agent.answered.has(dialog.id)) agentAddDialog(dialog);
+  }
+  const count = agent.dialogs.size;
+  $('agentApprovals').hidden = !count;
+  agentText('agentApprovalStatus', count ? `${count} ${count === 1 ? 'question needs' : 'questions need'} an answer.` : '');
+  agentRenderControls();
+  if (focused && agentVisible()) ($('agentApprovals').querySelector('button:not(:disabled)') || $('agentInput')).focus();
+}
+
+function agentAddDialog(dialog) {
+  const card = agentNode('section', `agent-approval${dialog.approval ? '' : ' agent-question'}`);
+  const label = dialog.approval ? 'Approval required' : 'Agent question';
+  card.setAttribute('aria-label', label);
+  card.append(agentNode('h3', 'agent-approval-title', label));
+  const message = [dialog.title, dialog.message].filter(Boolean).join('\n');
+  card.append(agentNode('p', 'agent-output', message));
+  if (dialog.approval && /^Allow tool: task\b/m.test(dialog.title || '')) {
+    card.append(agentNode('p', 'muted', 'Subagents run without asking for further approvals.'));
+  }
+  const options = agentNode('div', 'agent-controls');
+  const choices = dialog.method === 'confirm'
+    ? [['Confirm', { confirmed: true }], ['Cancel', { confirmed: false }]]
+    : (dialog.options || []).map(value => [value, { value }]);
+  for (const [label, answer] of choices) {
+    const button = agentNode('button', /^deny$/i.test(label) ? 'btn btn-danger' : 'btn', label);
+    button.type = 'button';
+    button.addEventListener('click', () => agentAnswer(dialog.id, answer));
+    options.append(button);
+  }
+  card.append(options);
+  $('agentApprovals').append(card);
+  agent.dialogs.set(dialog.id, card);
+}
+
+async function agentAnswer(id, answer) {
+  if (agent.answering.has(id)) return;
+  const epoch = agent.epoch;
+  const card = agent.dialogs.get(id);
+  agent.answering.add(id);
+  card.setAttribute('aria-busy', 'true');
+  agentError();
+  try {
+    await api('/api/agent/ui-response', { id, answer });
+  } catch (error) {
+    if (error.status !== 404) return agentError(error.message);
+  } finally {
+    agent.answering.delete(id);
+    card.removeAttribute('aria-busy');
+  }
+  if (epoch !== agent.epoch) return;
+  agent.answered.add(id);
+  agentRenderDialogs(agent.status?.session?.dialogs || []);
+  agentStatusTick();
+}
+
+async function agentAction(action) {
+  if (agent.action) return;
+  agent.action = action;
+  agent.statusEpoch++;
+  agentError();
+  agentRenderStatus();
+  try {
+    if (action === 'browse') {
+      const folder = await api('/api/dialog/folder', {});
+      if (folder.path) agent.workspace = folder.path;
+    } else if (action === 'install') {
+      const job = await api('/api/agent/install', {});
+      agentApplyStatus({ ...agent.status, install: job });
+    } else if (action === 'new') {
+      await agentNewSession();
+    } else {
+      await agentLifecycle(action);
+    }
+  } catch (error) {
+    agentError(error.message);
+  } finally {
+    agent.action = '';
+    agentRenderStatus();
+  }
+  await agentStatusTick();
+  if (!agentVisible()) return;
+  if (['start', 'restart', 'new'].includes(action) && agent.pid) $('agentInput').focus();
+  if (action === 'stop' && !$('agentStart').hidden) $('agentStart').focus();
+}
+
+async function agentLifecycle(action) {
+  if (action === 'stop' || action === 'restart') {
+    agent.epoch++;
+    agent.exit = '';
+    agentApplyStatus(await api('/api/agent/stop', {}));
+  }
+  if (action === 'start' || action === 'restart') {
+    const workspace = agent.workspace || agent.status.workspace;
+    agentApplyStatus(await api('/api/agent/start', { workspace }));
+    agent.workspace = '';
+  }
+}
+
+async function agentNewSession() {
+  await agentChangeConversation('new_session');
+}
+
+async function agentChangeConversation(type, payload = {}) {
+  agent.epoch++;
+  const result = await agentRpc(type, payload);
+  if (result?.cancelled || result?.aborted) throw new Error('The agent cancelled the session change.');
+  agentClearTranscript();
+  agent.sessionId = '';
+  agent.detailsDirty = true;
+  agent.panel.dirty = true;
+  agentRenderContext(null);
+  const status = await api('/api/agent/status');
+  agent.cursor = status.session.sessionStartSeq ?? status.session.lastSeq;
+  agentApplyStatus(status);
+  if (type === 'navigate_tree' && result?.editorText && !$('agentInput').value) $('agentInput').value = result.editorText;
+}
+
+function agentCanChange() {
+  return !!(agent.pid && !agent.busy && !agent.waiting && !agent.sending && !agent.action && !agent.panel.pending);
+}
+
+function agentPanelMessage(text = '', error = false) {
+  agentText('agentSideStatus', text);
+  $('agentSideStatus').hidden = !text;
+  $('agentSideStatus').classList.toggle('agent-error', error);
+}
+
+function agentOpenPanel(name, opener) {
+  if (!agent.pid) return;
+  if (agent.panel.name === name) return agentClosePanel();
+  const panel = agent.panel;
+  panel.name = name;
+  panel.opener = opener;
+  panel.version++;
+  $('agentSide').hidden = false;
+  agentText('agentSideTitle', { history: 'History', model: 'Local model', settings: 'Session settings', activity: 'Activity' }[name]);
+  $('agentHistoryModes').hidden = name !== 'history';
+  $('agentActivityModes').hidden = name !== 'activity';
+  for (const button of document.querySelectorAll('[data-agent-panel]')) button.setAttribute('aria-expanded', String(button === opener));
+  agentResetPanelBody();
+  $('agentSideTitle').focus();
+  agentFitWorkspace();
+}
+
+function agentClosePanel(restoreFocus = true) {
+  const panel = agent.panel;
+  if (!panel.name) return;
+  panel.name = '';
+  panel.version++;
+  panel.opener?.setAttribute('aria-expanded', 'false');
+  $('agentSide').hidden = true;
+  if (restoreFocus && agentVisible()) panel.opener?.focus();
+  agentFitWorkspace();
+}
+
+function agentResetPanelBody() {
+  const panel = agent.panel;
+  panel.version++;
+  panel.loading = false;
+  panel.dirty = true;
+  panel.signature = null;
+  $('agentSideContent').replaceChildren();
+  agentLoadPanel();
+}
+
+function agentPanelView(group, value) {
+  agent.panel[group] = value;
+  for (const button of document.querySelectorAll(`[data-agent-${group}]`)) {
+    button.setAttribute('aria-pressed', String(button.getAttribute(`data-agent-${group}`) === value));
+  }
+  agentResetPanelBody();
+}
+
+async function agentReadPanel({ name, history, activity }) {
+  if (name === 'history' && history === 'saved') return { ...await liveGet('/api/agent/sessions'), current: agent.sessionId };
+  if (name === 'history') return agentRpc('get_tree');
+  if (name === 'model') return agentRpc('get_model_picker', { limit: 24 });
+  if (name === 'activity' && activity === 'agents') return agentRpc('get_subagents');
+  if (name === 'activity' && activity === 'changes') return liveGet('/api/agent/changes');
+  const state = await agentRpc('get_state');
+  if (name === 'activity') return { phases: state?.todoPhases || [] };
+  const thinking = await agentRpc('get_available_thinking_levels');
+  return { thinking: state?.thinkingLevel, autoCompaction: state?.autoCompactionEnabled, levels: thinking?.levels || [] };
+}
+
+async function agentLoadPanel(quiet = false) {
+  const panel = agent.panel;
+  if (!agentVisible() || !panel.name || panel.pending || panel.loading) return;
+  const version = panel.version;
+  panel.loading = true;
+  panel.dirty = false;
+  if (!quiet) agentPanelMessage('Loading…');
+  try {
+    const data = await agentReadPanel(panel);
+    if (version !== panel.version || !agentVisible()) return;
+    agentPanelMessage();
+    const signature = JSON.stringify(data);
+    if (signature !== panel.signature) agentRenderPanel(data || {});
+    panel.signature = signature;
+  } catch (error) {
+    if (version === panel.version && agentVisible()) agentPanelMessage(error.message, true);
+  } finally {
+    if (version === panel.version) panel.loading = false;
+  }
+}
+
+function agentRenderPanel(data) {
+  const { name, history, activity } = agent.panel;
+  let content;
+  if (name === 'history') content = history === 'saved' ? agentSavedSessions(data) : agentTree(data);
+  if (name === 'model') content = agentModels(data);
+  if (name === 'settings') content = agentSessionSettings(data);
+  if (name === 'activity') content = agentActivityContent(activity, data);
+  const body = $('agentSideContent');
+  const active = body.contains(document.activeElement) ? document.activeElement.id : '';
+  body.replaceChildren(content);
+  agentRenderControls();
+  if (active) $(active)?.focus();
+}
+
+function agentPanelList(rows, empty) {
+  if (!rows.length) return agentNode('p', 'muted', empty);
+  const list = agentNode('ul', 'agent-side-list');
+  list.append(...rows);
+  return list;
+}
+
+function agentPanelItem(title, subtitle) {
+  const item = agentNode('li', 'agent-side-item');
+  item.append(agentNode('strong', '', title));
+  if (subtitle) item.append(agentNode('p', 'help', subtitle));
+  return item;
+}
+
+function agentPanelAction(label, onClick, mutation = false) {
+  const button = agentNode('button', 'btn', label);
+  button.type = 'button';
+  if (mutation) button.dataset.agentMutate = '';
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function agentSavedSessions({ sessions = [], current }) {
+  const rows = sessions.map(session => {
+    const date = new Date(session.updatedAt);
+    const when = Number.isFinite(date.getTime()) ? date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
+    const active = session.id === current;
+    const title = session.title || 'Untitled session';
+    const item = agentPanelItem(title, [active ? 'Current session' : '', when].filter(Boolean).join(' · '));
+    if (!active) {
+      const open = agentPanelAction('Open', () => agentPanelMutation('switch_session', { id: session.id }, true), true);
+      open.setAttribute('aria-label', `Open ${title}${when ? ` from ${when}` : ''}`);
+      item.append(open);
+    }
+    return item;
+  });
+  return agentPanelList(rows, 'Saved conversations for this workspace will appear here.');
+}
+
+function agentTree({ tree = [], leafId }) {
+  const nodes = tree.map(node => ({ node, depth: 0 })).reverse();
+  const rows = [];
+  while (nodes.length) {
+    const { node, depth } = nodes.pop();
+    const { entry, children } = node;
+    if (Array.isArray(children)) nodes.push(...children.map(child => ({ node: child, depth: depth + 1 })).reverse());
+    const message = entry?.message;
+    if (!message || !['user', 'assistant'].includes(message.role)) continue;
+    const text = Array.isArray(message.content) ? message.content.map(agentBlockText).filter(Boolean).join(' ') : message.content;
+    if (!text) continue;
+    const active = entry.id === leafId;
+    const role = message.role === 'user' ? 'You' : 'Agent';
+    const item = agentPanelItem(`${role}${active ? ' · Current' : ''}`, text.replace(/\s+/g, ' ').slice(0, 180));
+    item.classList.add('agent-tree-item');
+    item.style.setProperty('--tree-depth', depth);
+    if (!active) item.append(agentPanelAction('Continue here', () => agentPanelMutation('navigate_tree', { entryId: entry.id }, true), true));
+    rows.push(item);
+  }
+  return agentPanelList(rows.slice(-150), 'The tree shows branches after the first message.');
+}
+
+function agentModels({ rows = [] }) {
+  const local = rows.filter(row => row.provider === 'manager-engine' && row.id === agent.status?.engine?.modelId);
+  const content = agentNode('div', 'agent-side-body');
+  content.append(agentPanelList(local.map(row => {
+    const input = agentImageCapable() ? 'Text and image input' : 'Text input';
+    const item = agentPanelItem(row.name || row.id, row.current ? `Current model · ${input}` : row.id);
+    if (!row.current) item.append(agentPanelAction('Use model', () => agentPanelMutation('set_model', { provider: row.provider, modelId: row.id }), true));
+    return item;
+  }), 'A local model is available after the agent connects to Serve.'));
+  const link = agentNode('a', 'btn', 'Change model in Serve');
+  link.href = '#serve';
+  content.append(link);
+  return content;
+}
+
+function agentSessionSettings({ autoCompaction, thinking, levels }) {
+  const content = agentNode('div', 'agent-side-body');
+  if (typeof autoCompaction === 'boolean') {
+    const label = agentNode('label', 'check-row');
+    const control = agentNode('input', 'switch');
+    control.id = 'agentAutoCompaction';
+    control.type = 'checkbox';
+    control.checked = autoCompaction;
+    control.dataset.agentMutate = '';
+    control.addEventListener('change', () => agentPanelMutation('set_auto_compaction', { enabled: control.checked }));
+    label.append(agentNode('span', '', 'Compact context automatically'), control);
+    content.append(label);
+  }
+  if (levels.length > 1) {
+    const label = agentNode('label', 'field', 'Thinking level');
+    const control = agentNode('select', 'input');
+    control.id = 'agentThinkingLevel';
+    control.dataset.agentMutate = '';
+    control.append(...levels.map(level => { const option = agentNode('option', '', level); option.value = level; return option; }));
+    control.value = thinking;
+    control.addEventListener('change', () => agentPanelMutation('set_thinking_level', { level: control.value }));
+    label.append(control);
+    content.append(label);
+  }
+  const actions = agentNode('div', 'actions');
+  const compact = agentPanelAction('Compact now', () => agentPanelMutation('compact'), true);
+  const clear = agentPanelAction('Clear context', agentConfirmClearContext, true);
+  compact.id = 'agentCompact';
+  clear.id = 'agentClearContext';
+  actions.append(compact, clear);
+  content.append(actions);
+  return content;
+}
+
+function agentActivityContent(view, data) {
+  if (view === 'agents') {
+    const content = agentNode('div', 'agent-side-body');
+    content.append(agentNode('p', 'help', 'Subagents run without further approvals after the parent task is approved.'));
+    content.append(agentPanelList((data.subagents || []).map(row => agentPanelItem(row.name || row.id || 'Subagent', [row.status, row.task?.text || (typeof row.task === 'string' ? row.task : '')].filter(Boolean).join(' · '))), 'No subagent activity in this session.'));
+    return content;
+  }
+  if (view === 'changes') {
+    return agentPanelList((data.changes || []).map(change => agentPanelItem(change.path, change.tool ? `Recorded by ${change.tool}` : 'Recorded change')), 'No workspace changes recorded by OMP in this session.');
+  }
+  const phases = data.phases || [];
+  const nodes = phases.map(phase => {
+    const item = agentPanelItem(phase.name || 'Plan');
+    item.append(agentPanelList((phase.tasks || []).map(task => agentPanelItem(task.content, (task.status || '').replaceAll('_', ' '))), 'No tasks in this phase.'));
+    return item;
+  });
+  return agentPanelList(nodes, 'No plan tasks recorded in this session.');
+}
+
+async function agentConfirmClearContext() {
+  if (!agentCanChange()) return;
+  const accepted = await askConfirm({ title: 'Clear the agent context?', body: 'Clearing context removes the conversation from the active model context. Start a new session if you want to keep this conversation separate.', confirmLabel: 'Clear context' });
+  if (accepted) await agentPanelMutation('clear_context', {}, true);
+}
+
+async function agentPanelMutation(type, payload = {}, conversation = false) {
+  if (!agentCanChange()) return;
+  const panel = agent.panel;
+  const version = panel.version;
+  panel.pending = true;
+  agentRenderControls();
+  agentPanelMessage('Applying…');
+  let failure = '';
+  try {
+    if (conversation) await agentChangeConversation(type, payload);
+    else await agentRpc(type, payload);
+    agent.detailsDirty = true;
+    if (conversation && version === panel.version) {
+      agentClosePanel(false);
+      requestAnimationFrame(() => { if (agentVisible()) $('agentInput').focus(); });
+    }
+  } catch (error) {
+    failure = error.message;
+    if (type.startsWith('set_')) panel.signature = null;
+  } finally {
+    panel.pending = false;
+    agentRenderControls();
+  }
+  if (version !== panel.version) return;
+  if (!failure || type.startsWith('set_')) await agentLoadPanel(true);
+  if (failure) agentPanelMessage(failure, true);
+  else if (type === 'compact') agentPanelMessage('Context compacted.');
+}
+
+async function agentMentionFile() {
+  const input = $('agentInput');
+  if (input.disabled || agent.mentioning) return;
+  const epoch = agent.epoch;
+  agent.mentioning = true;
+  agentRenderControls();
+  agentError();
+  try {
+    const { path } = await api('/api/agent/mention-file', {});
+    if (!path || epoch !== agent.epoch) return;
+    const caret = input.selectionStart;
+    const start = caret > 0 && input.value[caret - 1] === '@' ? caret - 1 : caret;
+    const lead = start > 0 && !/\s/.test(input.value[start - 1]) ? ' ' : '';
+    input.setRangeText(`${lead}file ${JSON.stringify(path)} `, start, Math.max(caret, input.selectionEnd), 'end');
+    input.focus();
+    agentClosePalette();
+  } catch (error) {
+    agentError(error.message);
+  } finally {
+    agent.mentioning = false;
+    agentRenderControls();
+  }
+}
+
+function agentImageCapable() {
+  return Boolean(agent.pid && !agent.status?.engineChanged && agent.status?.engine?.vision === true);
+}
+
+function agentReadImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ name: file.name || 'Pasted image', size: file.size, mimeType: file.type, url: String(reader.result) });
+    reader.onerror = () => reject(new Error(`Couldn't read ${file.name || 'the image'}.`));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function agentAddImages(files) {
+  if (!files.length || agent.readingImages || agent.sending) return;
+  if (!agentImageCapable()) return agentError('The active Agent model accepts text only. Choose a model that advertises image input in Serve.');
+  if (files.some(file => !AGENT_IMAGE_TYPES.includes(file.type) || !file.size)) return agentError('Choose a PNG or JPEG image.');
+  if (files.length + agent.images.length > AGENT_IMAGE_COUNT) return agentError('Attach up to 4 images.');
+  const size = [...files, ...agent.images].reduce((total, image) => total + image.size, 0);
+  if (size > AGENT_IMAGE_LIMIT) return agentError('Attachments can total up to 512 KiB. Choose a smaller image.');
+  const epoch = agent.epoch;
+  agent.readingImages = true;
+  agentError();
+  agentRenderControls();
+  try {
+    const loaded = await Promise.all(files.map(agentReadImage));
+    if (epoch === agent.epoch && agentImageCapable()) {
+      agent.images.push(...loaded);
+      agentRenderImages();
+      if (agentVisible()) $('agentInput').focus();
+    }
+  } catch (error) {
+    agentError(error.message);
+  } finally {
+    agent.readingImages = false;
+    agentRenderControls();
+  }
+}
+
+function agentRenderImages() {
+  const list = $('agentImages');
+  list.replaceChildren(...agent.images.map(image => {
+    const row = agentNode('li', 'agent-image');
+    const preview = agentNode('img', '');
+    preview.src = image.url;
+    preview.alt = '';
+    const name = agentNode('span', 'agent-image-name', image.name);
+    const remove = agentPanelAction('Remove', () => {
+      agent.images = agent.images.filter(item => item !== image);
+      agentRenderImages();
+      agentRenderControls();
+      $('agentInput').focus();
+    });
+    remove.setAttribute('aria-label', `Remove ${image.name}`);
+    row.append(preview, name, remove);
+    return row;
+  }));
+  list.hidden = !agent.images.length;
+}
+
+async function agentSend(queued = false) {
+  if ($('agentSend').disabled) return;
+  const input = $('agentInput');
+  const message = input.value;
+  const images = [...agent.images];
+  const busy = agent.busy || agent.waiting;
+  const type = busy && !images.length ? (queued ? 'follow_up' : 'steer') : 'prompt';
+  const payload = { message };
+  if (images.length) {
+    payload.images = images.map(image => ({ type: 'image', mimeType: image.mimeType, data: image.url.split(',', 2)[1] }));
+    if (busy) payload.streamingBehavior = queued ? 'followUp' : 'steer';
+    if (new TextEncoder().encode(JSON.stringify(payload)).length > 1_000_000) return agentError('Shorten the message or remove an image before sending.');
+  }
+  agent.sending = true;
+  if (!busy) {
+    agent.waiting = true;
+    agent.waitSeq = Math.max(agent.cursor, agent.status?.session?.lastSeq || 0);
+  }
+  agentError();
+  agentClosePalette();
+  agentRenderControls();
+  try {
+    const result = await agentRpc(type, payload);
+    if (type === 'prompt' && result?.agentInvoked === false) {
+      agent.waiting = false;
+      agent.detailsDirty = true;
+    }
+    if (input.value === message) input.value = '';
+    if (images.length) {
+      agent.images = agent.images.filter(image => !images.includes(image));
+      agentRenderImages();
+    }
+  } catch (error) {
+    if (!busy) agent.waiting = false;
+    agentError(error.message);
+  } finally {
+    agent.sending = false;
+    agentRenderControls();
+  }
+  agentStatusTick();
+}
+
+async function agentAbort() {
+  if ($('agentAbort').disabled) return;
+  agent.aborting = true;
+  agentError();
+  agentRenderControls();
+  try {
+    await agentRpc('abort');
+    agent.waiting = false;
+  } catch (error) {
+    agentError(error.message);
+  } finally {
+    agent.aborting = false;
+    agentRenderControls();
+    agentStatusTick();
+  }
+}
+
+function agentSlashPrefix() {
+  return /^\/([^\s]*)$/.exec($('agentInput').value)?.[1];
+}
+
+function agentClosePalette() {
+  $('agentPalette').hidden = true;
+  $('agentCommands').setAttribute('aria-expanded', 'false');
+  const input = $('agentInput');
+  input.setAttribute('aria-expanded', 'false');
+  input.removeAttribute('aria-activedescendant');
+  agent.palette = [];
+  agent.selected = -1;
+}
+
+async function agentOpenPalette() {
+  if ($('agentInput').disabled || agent.dismissed || agentSlashPrefix() == null) return;
+  $('agentPalette').hidden = false;
+  $('agentCommands').setAttribute('aria-expanded', 'true');
+  $('agentInput').setAttribute('aria-expanded', 'true');
+  if (agent.commands || agent.loadingCommands) return agentRenderPalette();
+  const epoch = agent.epoch;
+  agent.loadingCommands = true;
+  agentRenderPalette();
+  try {
+    const data = await agentRpc('get_available_commands');
+    if (epoch === agent.epoch) agent.commands = data?.commands || [];
+  } catch (error) {
+    if (epoch === agent.epoch) agentError(error.message);
+  } finally {
+    agent.loadingCommands = false;
+  }
+  if (epoch === agent.epoch && !$('agentPalette').hidden) agentRenderPalette();
+}
+
+function agentRenderPalette() {
+  const prefix = agentSlashPrefix();
+  if (prefix == null) return agentClosePalette();
+  const query = prefix.toLowerCase();
+  agent.palette = (agent.commands || []).filter(command => typeof command.name === 'string' && command.name.toLowerCase().includes(query)).slice(0, 80);
+  const list = $('agentCommandList');
+  list.replaceChildren(...agent.palette.map(agentCommandOption));
+  const note = agent.loadingCommands ? 'Loading commands…' : (agent.commands ? 'No matching commands.' : 'Commands are unavailable.');
+  agentText('agentPaletteNote', note);
+  $('agentPaletteNote').hidden = Boolean(agent.palette.length);
+  agentHighlightCommand(agent.palette.length ? 0 : -1);
+}
+
+function agentCommandOption(command, index) {
+  const node = agentNode('li', 'agent-choice');
+  node.id = `agentCommand-${index}`;
+  node.setAttribute('role', 'option');
+  node.append(agentNode('strong', 'mono', `/${command.name}`));
+  const subcommands = Array.isArray(command.subcommands) ? command.subcommands.map(item => item.name).filter(Boolean).join(', ') : '';
+  const description = [command.description, command.input?.hint || subcommands].filter(Boolean).join(' · ');
+  if (description) node.append(agentNode('span', 'muted', description));
+  node.addEventListener('mousedown', event => event.preventDefault());
+  node.addEventListener('click', () => agentChooseCommand(index));
+  return node;
+}
+
+function agentHighlightCommand(index, scroll = false) {
+  agent.selected = index;
+  [...$('agentCommandList').children].forEach((option, i) => option.setAttribute('aria-selected', String(i === index)));
+  const input = $('agentInput');
+  const option = $(`agentCommand-${index}`);
+  if (option) {
+    input.setAttribute('aria-activedescendant', option.id);
+    if (scroll) option.scrollIntoView({ block: 'nearest' });
+  } else input.removeAttribute('aria-activedescendant');
+}
+
+function agentChooseCommand(index) {
+  const command = agent.palette[index];
+  if (!command) return;
+  const input = $('agentInput');
+  input.value = `/${command.name} `;
+  agentClosePalette();
+  agentRenderControls();
+  input.focus();
+}
+
+function agentInputKey(event) {
+  if (event.isComposing || event.keyCode === 229) return;
+  const open = !$('agentPalette').hidden;
+  if (event.key === 'Escape' && open) {
+    event.preventDefault();
+    agent.dismissed = true;
+    return agentClosePalette();
+  }
+  const count = agent.palette.length;
+  if (open && count && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+    event.preventDefault();
+    return agentHighlightCommand((agent.selected + (event.key === 'ArrowDown' ? 1 : count - 1)) % count, true);
+  }
+  if (event.key !== 'Enter' || event.shiftKey) return;
+  event.preventDefault();
+  if (open && !event.altKey && !event.ctrlKey && agent.selected >= 0) return agentChooseCommand(agent.selected);
+  agentSend(event.altKey);
+}
+
+function agentFitWorkspace() {
+  if (activePage !== 'agent') return;
+  const chat = $('agentChat');
+  if (chat.hidden) return;
+  const dock = document.querySelector('.dock');
+  const dockHeight = getComputedStyle(dock).position === 'sticky' ? dock.offsetHeight : 0;
+  const chatTop = chat.getBoundingClientRect().top + window.scrollY;
+  const available = Math.max(340, Math.min(880, window.innerHeight - chatTop - dockHeight - 16));
+  const follow = agentAtEnd();
+  $('agentWorkspaceBody').style.setProperty('--agent-chat-height', `${available}px`);
+  agentFinishScroll(follow);
+}
+
+function agentBindControls() {
+  const handlers = { agentBrowse: 'browse', agentInstallBtn: 'install', agentStart: 'start', agentDisconnect: 'stop', agentRestart: 'restart', agentNewSession: 'new' };
+  for (const [id, action] of Object.entries(handlers)) $(id).addEventListener('click', () => agentAction(action));
+  $('agentComposer').addEventListener('submit', event => { event.preventDefault(); agentSend(); });
+  $('agentAbort').addEventListener('click', agentAbort);
+  $('agentQueue').addEventListener('click', () => agentSend(true));
+  $('agentMention').addEventListener('click', agentMentionFile);
+  const picker = $('agentImageInput');
+  $('agentAddImages').addEventListener('click', () => picker.click());
+  picker.addEventListener('change', () => {
+    agentAddImages([...picker.files]);
+    picker.value = '';
+  });
+  $('agentSideClose').addEventListener('click', () => agentClosePanel());
+  for (const button of document.querySelectorAll('[data-agent-panel]')) button.addEventListener('click', () => agentOpenPanel(button.dataset.agentPanel, button));
+  for (const group of ['history', 'activity']) {
+    for (const button of document.querySelectorAll(`[data-agent-${group}]`)) button.addEventListener('click', () => agentPanelView(group, button.getAttribute(`data-agent-${group}`)));
+  }
+  $('agentSide').addEventListener('keydown', event => {
+    if (event.key === 'Escape') agentClosePanel();
+  });
+  $('agentJump').addEventListener('click', () => { $('agentTranscript').focus(); agentFinishScroll(true); });
+  $('agentTranscript').addEventListener('scroll', () => agentFinishScroll());
+  const input = $('agentInput');
+  input.addEventListener('keydown', agentInputKey);
+  input.addEventListener('paste', event => {
+    const files = [...(event.clipboardData?.files || [])].filter(file => file.type.startsWith('image/'));
+    if (files.length) {
+      if (!event.clipboardData.getData('text/plain')) event.preventDefault();
+      agentAddImages(files);
+    }
+  });
+  input.addEventListener('input', () => {
+    agent.dismissed = false;
+    agentRenderControls();
+    if (agentSlashPrefix() == null) agentClosePalette();
+    else agentOpenPalette();
+  });
+  $('agentCommands').addEventListener('click', () => {
+    if (!$('agentPalette').hidden) return agentClosePalette();
+    if (input.value && agentSlashPrefix() == null) {
+      input.focus();
+      return agentError('Clear the draft or type / at the start of a new message to browse commands.');
+    }
+    if (!input.value) input.value = '/';
+    agent.dismissed = false;
+    agentError();
+    input.focus();
+    agentRenderControls();
+    agentOpenPalette();
+  });
+  $('agentComposer').addEventListener('focusout', event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) agentClosePalette();
+  });
+  const observer = new ResizeObserver(agentFitWorkspace);
+  for (const selector of ['.topbar', '.dock', '#agentWorkspace', '#agentModelGate']) observer.observe(document.querySelector(selector));
+  window.addEventListener('resize', agentFitWorkspace);
+  window.addEventListener('resize', revealActiveNavigation);
 }
 
 async function liveSnapshotTick() {
@@ -4625,6 +6049,7 @@ document.addEventListener('click', async (event) => {
   const target = event.target;
   const navLink = target.closest('.nav a');
   if (navLink) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
     event.preventDefault();
     setPage(navLink.dataset.page, null, true);
     return;
@@ -4637,8 +6062,8 @@ document.addEventListener('click', async (event) => {
     else if (data.action === 'launch') await launch();
     else if (data.selectProfile) await selectProfile(data.selectProfile);
     else if (data.deleteProfile) await deleteProfile(data.deleteProfile);
-    else if (data.attachFile) await pickFile(data.attachFile, true);
-    else if (data.pickFile) await pickFile(data.pickFile, false);
+    else if (data.attachFile) await attachProfileCompanion(data.attachFile);
+    else if (data.pickFile) await pickFile(data.pickFile);
     else if (data.clearFile) {
       $({ ple: 'plePath', mtp: 'mtpPath' }[data.clearFile]).value = '';
       markServeDirty();
@@ -5139,9 +6564,10 @@ $('infoDialog').addEventListener('close', () => infoOpener?.focus?.());
 /* ==================== Boot ==================== */
 async function boot() {
   applyTheme();
+  agentBindControls();
   // Read the hash before setPage rewrites it, so a link such as #live or #logs opens that tab.
   const [startPage, startTab] = ROUTES[location.hash.slice(1)] || ['overview', null];
-  setPage(startPage, startTab);
+  setPage(startPage, startTab, false, true);
   try {
     const state = await api('/api/state');
     lastPollAt = Date.now();

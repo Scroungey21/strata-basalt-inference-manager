@@ -1,8 +1,8 @@
 # FILE: RuntimeUpdater.py
-# WHAT: Downloads, verifies and extracts official engine releases into the manager's own folder.
+# WHAT: Downloads, verifies and installs official releases (archives, or one standalone exe) into the manager's own folder.
 # ROLE: services
 # TALKS TO: nothing
-# EDIT HERE: install_release for the install steps; never overwrites other installs
+# EDIT HERE: install_release for archives, install_single_file for a lone exe (OMP); never overwrites other installs
 """Safe side-by-side Windows runtime updater for Local Inference Manager.
 
 Only official GitHub release assets for supported projects are accepted. Archives
@@ -39,6 +39,8 @@ PROJECTS = {
     "basalt": {"suffix": ".zip", "marker": "basalt.exe"},
     # Strata's server component: python/python.exe + serve/server.py (see StrataServer.py).
     "strata-control": {"suffix": ".zip", "marker": "server.py"},
+    # OMP ships as one standalone executable: no archive, so install_single_file handles it.
+    "omp": {"suffix": ".exe", "marker": "omp-windows-x64.exe", "single": True},
 }
 
 
@@ -236,6 +238,12 @@ def _locate_runtime(project: str, staging: pathlib.Path) -> tuple[pathlib.Path, 
     return executables[0], staging
 
 
+def _version_tag(release: dict[str, Any]) -> str:
+    """The release tag as a safe folder name."""
+    raw = str(release.get("tag") or release.get("tag_name") or "latest")
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", raw).strip(".-_") or "latest"
+
+
 def _remove_stale_leftovers(managed_root: pathlib.Path) -> None:
     """A crash skips install_release's cleanup; archives and half-extracted folders would fill the disk."""
     cutoff = time.time() - STALE_LEFTOVER_SECONDS
@@ -269,7 +277,7 @@ def install_release(project: str, release: dict[str, Any], asset: dict[str, Any]
         raise ValueError("Release asset has an unsafe filename")
     if not name.lower().endswith(PROJECTS[project]["suffix"]):
         raise ValueError("Selected release archive does not match the runtime archive format")
-    version_tag = re.sub(r"[^A-Za-z0-9._-]+", "-", str(release.get("tag") or release.get("tag_name") or "latest")).strip(".-_") or "latest"
+    version_tag = _version_tag(release)
     project_dir = (destination.parent if destination else managed_root / project)
     final_dir = destination or project_dir / version_tag
     if final_dir.is_dir():
@@ -312,6 +320,53 @@ def install_release(project: str, release: dict[str, Any], asset: dict[str, Any]
             archive_path.unlink(missing_ok=True)
         except OSError:
             pass  # a scanner may hold it; the next install's stale-leftover sweep removes it
+
+def _download_verified_exe(release: dict[str, Any], asset: dict[str, Any], part: pathlib.Path,
+                           progress: Callable[[dict[str, Any]], None]) -> tuple[str, int]:
+    """Download one executable to `part`; return its publisher SHA-256 and size once hash and 'MZ' header match."""
+    progress({"stage": "verifying publisher checksum", "percent": 0.0})
+    expected_sha = _publisher_digest(release, asset)
+    digest, size = _download(str(asset.get("url") or ""), part, int(asset.get("size") or 0) or None, progress, "downloading release executable")
+    if digest.lower() != expected_sha.lower():
+        raise ValueError(f"SHA-256 verification failed for {asset.get('name')}")
+    with part.open("rb") as handle:
+        if handle.read(2) != b"MZ":
+            raise ValueError(f"{asset.get('name')} is not a Windows executable")
+    return expected_sha, size
+
+
+def install_single_file(project: str, release: dict[str, Any], asset: dict[str, Any],
+                        managed_root: pathlib.Path,
+                        progress: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
+    """Install a release that is one standalone executable (OMP) into managed_root/<project>/<tag>/.
+
+    The same rules as install_release: publisher SHA-256 first, download to `<name>.part`, move into
+    place only after the size and hash match, and never touch an existing folder.
+    """
+    spec = PROJECTS.get(project) or {}
+    name = pathlib.Path(str(asset.get("name", ""))).name
+    if not spec.get("single") or name != str(asset.get("name", "")) or name != spec["marker"]:
+        raise ValueError(f"Release asset is not the expected {project} executable")
+    version_tag = _version_tag(release)
+    project_dir = managed_root / project
+    final_dir = project_dir / version_tag
+    if (final_dir / name).is_file():
+        return {"path": str(final_dir / name), "root": str(final_dir), "version": version_tag, "alreadyInstalled": True}
+    if final_dir.exists():
+        raise ValueError(f"Managed runtime directory already exists but is incomplete: {final_dir}. It was not overwritten.")
+    _remove_stale_leftovers(managed_root)
+    staging = project_dir / f".staging-{version_tag}-{uuid.uuid4().hex[:8]}"
+    try:
+        part = staging / f"{name}.part"
+        expected_sha, size = _download_verified_exe(release, asset, part, progress)
+        part.replace(staging / name)
+        progress({"stage": "checksum verified · registering executable", "percent": 100.0, "bytes": size, "totalBytes": size})
+        os.replace(staging, final_dir)  # same-volume atomic rename
+        return {"path": str(final_dir / name), "root": str(final_dir), "version": version_tag,
+                "alreadyInstalled": False, "sha256": expected_sha, "size": size}
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
 
 # ===== 3. RUN: what executes when this file is used =====
 # (none: this module is imported by StrataManager.py and starts nothing on its own)

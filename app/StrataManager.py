@@ -2,7 +2,7 @@
 # FILE: StrataManager.py
 # WHAT: Starts the local GUI server and owns manager state: profiles, runtimes, launch, integrations, Hugging Face.
 # ROLE: entrances
-# TALKS TO: ApiRoutes.py, ApiRouter.py, BasaltSetup.py, DiagnosticsReport.py, EngineProbe.py, FileDialogs.py, LiveMonitor.py, ModelDownloads.py, PerformanceLab.py, ResourceLimits.py, RuntimeAdapters.py, RuntimeUpdater.py, StrataServer.py
+# TALKS TO: AgentBridge.py, AgentRuntime.py, ApiRoutes.py, ApiRouter.py, BasaltSetup.py, DiagnosticsReport.py, EngineProbe.py, FileDialogs.py, LiveMonitor.py, ModelDownloads.py, PerformanceLab.py, ResourceLimits.py, RuntimeAdapters.py, RuntimeUpdater.py, StrataServer.py
 # EDIT HERE: ApiRoutes.py for API routes; Handler for auth and error mapping; StrataManager for behaviour
 # WHY LONG: the manager class still owns several things; split one owner at a time (see DECISIONS.md backlog)
 """Local Inference Manager backend. Windows-first, standard library only."""
@@ -39,10 +39,12 @@ import urllib.parse
 import urllib.request
 import uuid
 import webbrowser
-from typing import Any
+from typing import Any, Callable
 
 import ApiRoutes
 import FileDialogs
+from AgentBridge import AgentBridge
+from AgentRuntime import AgentRuntime
 from EngineProbe import poll as probe_engine, request_detail as engine_request_detail
 from LiveMonitor import LiveMonitor
 from ResourceLimits import caps_rows, derive as derive_limits, is_elevated
@@ -52,11 +54,11 @@ import StrataServer
 from ApiRouter import LocalApiRouter
 from DiagnosticsReport import build_report
 from PerformanceLab import PerformanceLab
-from RuntimeUpdater import install_release as install_runtime_release
+from RuntimeUpdater import install_release as install_runtime_release, install_single_file
 from ModelDownloads import ModelDownloads
 
 APP_NAME = "Local Inference Manager"
-APP_VERSION = "0.0.11"
+APP_VERSION = "0.0.20"
 DEFAULT_PORT = 8081
 # Basalt's Python environment, requirements and CUDA 13 wheels are prepared without
 # user action when a runtime is registered or the manager starts. Default: on.
@@ -514,6 +516,8 @@ class StrataManager:
         self.api_router = LocalApiRouter(self._router_routes, self._log)
         self.performance_lab = PerformanceLab(self.root, self.hardware, self.server_status, self._log)
         self.monitor = LiveMonitor(self.server_status, probe_engine, self.hardware, self._engine_log_tail, self._log)
+        self.agent = AgentRuntime(self.root, AgentBridge(self._log, kill_process_tree), self.agent_engine, self._github_json,
+                                  install_single_file, lambda: self.state.setdefault("agent", {}), self._save_state, self._log)
         self.hf_token = self._load_hf_token()
         self.downloads = ModelDownloads(lambda: self.state.setdefault("hfDownloadJobs", {}), self._save_state, self._log,
                                         lambda: self.hf_token, self._register_completed_download, f"LocalInferenceManager/{APP_VERSION}")
@@ -747,6 +751,43 @@ class StrataManager:
             self.state["lastProfileId"] = profile["Id"]
             self._save_state()
             return profile
+
+    def attach_companion(self, profile_id: str, role: str, choose_path: Callable[[str, list[str]], str | None]) -> dict[str, Any] | None:
+        """Open the picker for a saved Strata profile and merge one attachment into its current value."""
+        roles = {"ple": ("Ple", ".gguf"), "mtp": ("Mtp", ".strata"), "vision": ("Vision", ".strata")}
+        if role not in roles:
+            raise ValueError("Unknown companion role")
+        field, suffix = roles[role]
+        with self.lock:
+            original = self._companion_profile(profile_id)["Model"]
+        picked = choose_path("file", [suffix])
+        if not picked:
+            return None
+        path = pathlib.Path(picked)
+        if path.suffix.lower() != suffix or not path.is_file():
+            raise ValueError(f"Choose an existing {suffix} file for this companion")
+        with self.lock:
+            current = self._companion_profile(profile_id)
+            if current["Model"] != original:
+                raise ValueError("The main model changed while choosing the companion. Choose the file again.")
+            updated = {**current, field: str(path)}
+            profiles = self.state["profiles"]
+            index = profiles.index(current)
+            profiles[index] = updated
+            try:
+                self._save_state()
+            except OSError:
+                profiles[index] = current
+                raise
+            return updated
+
+    def _companion_profile(self, profile_id: str) -> dict[str, Any]:
+        profile = self.profile(profile_id) if profile_id else None
+        if not profile:
+            raise LookupError("Choose a saved model profile first")
+        if pathlib.Path(str(profile.get("Model") or "")).suffix.lower() != ".strata":
+            raise ValueError("Companion files can be attached to Strata profiles")
+        return profile
 
     def engine_candidates(self) -> list[str]:
         candidates: list[str] = []
@@ -1621,6 +1662,10 @@ class StrataManager:
             if chosen not in ids:
                 raise RuntimeError(f"Configured model ID '{chosen}' is not in /models: {', '.join(ids)}")
             result["modelId"] = chosen
+            entry = next(x for x in models if isinstance(x, dict) and str(x.get("id")) == chosen)
+            architecture = entry.get("architecture")
+            modalities = architecture.get("input_modalities") if isinstance(architecture, dict) else None
+            result["vision"] = isinstance(modalities, list) and "image" in modalities
             result["ok"] = True
             result["message"] = f"GET {base}/models succeeded; model '{chosen}' is advertised"
             if chat:
@@ -2511,8 +2556,9 @@ class StrataManager:
             percent = health.get("percent")
             data["apiProbeMessage"] = f"Loading model {percent}%" if isinstance(percent, (int, float)) else "Loading model"
         elif test.get("ok"):
-            data["ready"] = True
             data["modelId"] = test["modelId"]
+            data["vision"] = test.get("vision") is True
+            data["ready"] = True
             data["apiProbeMessage"] = "Model loaded; API ready"
             self._log(f"API ready at http://127.0.0.1:{port}/v1; model id {test['modelId']}; loaded after {time.time() - data.get('startEpoch', time.time()):.0f}s")
         else:
@@ -2583,6 +2629,16 @@ class StrataManager:
                     process_mem = pmc.WorkingSetSize
                 except Exception: pass
             return {"running": True, "ready": bool(data.get("ready")), "paused": bool(data.get("paused")), "pid": self.proc.pid, "port": data.get("port"), "nativePort": data.get("nativePort", data.get("port")), "baseUrl": f"http://127.0.0.1:{data.get('port')}/v1", "lan": bool(data.get("lanReady")), "lanRequested": bool(data.get("lan")), "lanReady": bool(data.get("lanReady")), "lanMessage": data.get("lanMessage", ""), "lanUrl": f"http://{data.get('lanIP')}:{data.get('lanPort')}/v1" if data.get("lanReady") and data.get("lanIP") else "", "lanIP": data.get("lanIP"), "modelId": data.get("modelId"), "profileName": data.get("profileName"), "modelPath": (data.get("profileSnapshot") or {}).get("Model", ""), "profileId": data.get("profileId", ""), "runtimeKind": data.get("runtimeKind", ""), "runtimeName": data.get("runtimeName", ""), "uptime": age, "apiMessage": data.get("apiProbeMessage"), "jobMessage": data.get("jobMessage"), "gpuMessage": data.get("gpuMessage"), "cpuPct": cpu_pct, "processRam": process_mem, "gpu": selected_gpu, "resource": data.get("resource"), "logs": {"stdout": data.get("stdout"), "stderr": data.get("stderr")}, "exitCode": None, "caps": data.get("caps", [])}
+
+    def agent_engine(self) -> dict[str, Any]:
+        """What the Agent page connects to: the running engine, with the context size of the profile it was started with."""
+        server = self.server_status()
+        engine_data = self.server_data or {}
+        snapshot = engine_data.get("profileSnapshot") or {}
+        ready = bool(server.get("running") and server.get("ready") and server.get("modelId"))
+        return {"ready": ready, "baseUrl": server.get("baseUrl") or "", "modelId": str(server.get("modelId") or ""),
+                "name": server.get("profileName") or "", "context": safe_int(snapshot.get("Context"), 131072),
+                "maxTokens": safe_int(snapshot.get("MaxOutputTokens"), 32768), "vision": ready and engine_data.get("vision") is True}
 
     def get_lan_ip(self) -> str:
         try:
@@ -3988,7 +4044,8 @@ def _existing_gui_session() -> str:
 
 def _is_busy(manager: "StrataManager") -> bool:
     engine_running = bool(manager.proc and manager.proc.poll() is None)
-    return engine_running or bool(manager.api_router.status().get("running")) or bool(manager.performance_lab.is_running()) or bool(manager.active_transfers())
+    return (engine_running or bool(manager.api_router.status().get("running")) or bool(manager.performance_lab.is_running())
+            or bool(manager.active_transfers()) or manager.agent.is_busy())
 
 
 def _idle_shutdown_watch(httpd: LocalHttpServer) -> None:
@@ -4050,7 +4107,7 @@ def _serve(manager: "StrataManager", httpd: LocalHttpServer, token: str, no_brow
     except KeyboardInterrupt:
         pass
     finally:
-        for shutdown_step in (manager.monitor.close, manager.api_router.stop, manager.performance_lab.cancel):
+        for shutdown_step in (manager.monitor.close, manager.agent.stop, manager.api_router.stop, manager.performance_lab.cancel):
             try:
                 shutdown_step()
             except Exception as exc:  # one failing step must not skip the rest of the shutdown

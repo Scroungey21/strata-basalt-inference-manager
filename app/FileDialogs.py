@@ -22,7 +22,7 @@ _dialog_lock = threading.Lock()
 
 # ===== 2. FUNCTIONS: reusable pieces, called by this file or others =====
 
-def choose_path(kind: str, extensions: list[str] | None = None) -> str:
+def choose_path(kind: str, extensions: list[str] | None = None, *, initial_dir: str | None = None) -> str:
     """Return the picked path, or "" when the user cancels. Raises RuntimeError when no dialog can open."""
     if kind not in DIALOG_TITLES:
         raise ValueError("Dialog kind must be 'folder' or 'file'")
@@ -40,8 +40,10 @@ def choose_path(kind: str, extensions: list[str] | None = None) -> str:
             root.attributes("-topmost", True)
             if kind == "folder":
                 return filedialog.askdirectory(title=DIALOG_TITLES[kind], mustexist=True) or ""
-            patterns = " ".join("*" + x for x in (extensions or []) if isinstance(x, str) and EXTENSION_PATTERN.fullmatch(x)) or "*.*"
-            return filedialog.askopenfilename(title=DIALOG_TITLES[kind], filetypes=[("Model files", patterns), ("All files", "*.*")]) or ""
+            patterns = " ".join("*" + x for x in (extensions or []) if isinstance(x, str) and EXTENSION_PATTERN.fullmatch(x))
+            filetypes = [("Model files", patterns), ("All files", "*.*")] if patterns else [("All files", "*.*")]
+            title = "Select a workspace file" if initial_dir else DIALOG_TITLES[kind]
+            return filedialog.askopenfilename(title=title, initialdir=initial_dir, filetypes=filetypes) or ""
         finally:
             root.destroy()
     finally:

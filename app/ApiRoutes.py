@@ -1,7 +1,7 @@
 # FILE: ApiRoutes.py
 # WHAT: The table of every /api/* route: which manager method each one calls and how its arguments are read.
 # ROLE: services
-# TALKS TO: nothing (the manager and the dialog adapter are passed in as arguments)
+# TALKS TO: AgentProtocol.py (the manager and dialog adapter are injected)
 # EDIT HERE: the *_routes functions; one line per route
 """Route table for the local HTTP API.
 
@@ -18,6 +18,8 @@ unknown id (HTTP 404).
 from __future__ import annotations
 
 from typing import Any, Callable
+
+from AgentProtocol import strip_image_bytes
 
 Route = Callable[[dict[str, Any]], Any]
 DIALOG_EXTENSIONS = [".strata", ".basalt", ".gguf", ".exe"]
@@ -109,6 +111,7 @@ def _library_routes(m: Any, dialogs: Any) -> dict[str, Route]:
         "POST /api/dialog/file": lambda d: {"path": dialogs.choose_path("file", d.get("extensions") if isinstance(d.get("extensions"), list) else DIALOG_EXTENSIONS)},
         "POST /api/models/scan": lambda d: m.scan_model_folder(_text(d, "folder"), d.get("profile")),
         "POST /api/profiles/save": lambda d: _save_profile(m, d),
+        "POST /api/profiles/attach-companion": lambda d: {"profile": m.attach_companion(_text(d, "id"), _text(d, "role"), dialogs.choose_path)},
         "POST /api/profiles/select": lambda d: m.select_profile(_text(d, "id")),
         "POST /api/profiles/delete": lambda d: m.delete_profile(_text(d, "id")),
         "POST /api/profiles/quickstart": lambda d: m.quickstart_profile(),
@@ -171,11 +174,38 @@ def _monitor_routes(m: Any) -> dict[str, Route]:
     }
 
 
+def _agent_request(m: Any, data: dict[str, Any]) -> dict[str, Any]:
+    payload = data.get("payload")
+    return strip_image_bytes(m.agent.request(_text(data, "type"), payload if isinstance(payload, dict) else {}))
+
+
+def _agent_answer(m: Any, data: dict[str, Any]) -> dict[str, Any]:
+    answer = data.get("answer")
+    m.agent.bridge.answer_dialog(_text(data, "id"), answer if isinstance(answer, dict) else {})
+    return {"ok": True}
+
+
+def _agent_routes(m: Any, dialogs: Any) -> dict[str, Route]:
+    return {
+        "GET /api/agent/status": lambda a: m.agent.status(),
+        "GET /api/agent/sessions": lambda a: m.agent.sessions(),
+        "GET /api/agent/changes": lambda a: m.agent.changes(),
+        "GET /api/agent/events": lambda a: m.agent.bridge.events(_bounded(a.get("since"), 0, 0, 2 ** 53)),
+        "POST /api/agent/install": lambda d: m.agent.start_install(),
+        "POST /api/agent/start": lambda d: m.agent.start(d.get("workspace")),
+        "POST /api/agent/stop": lambda d: m.agent.stop(),
+        "POST /api/agent/request": lambda d: _agent_request(m, d),
+        "POST /api/agent/ui-response": lambda d: _agent_answer(m, d),
+        "POST /api/agent/mention-file": lambda d: m.agent.mention_file(dialogs.choose_path),
+    }
+
+
 def build_routes(manager: Any, dialogs: Any) -> dict[str, Route]:
     """Return the whole route table for one manager."""
     table: dict[str, Route] = {}
     for area in (_state_routes(manager), _hub_routes(manager), _library_routes(manager, dialogs),
-                 _runtime_routes(manager), _server_routes(manager), _integration_routes(manager), _monitor_routes(manager)):
+                 _runtime_routes(manager), _server_routes(manager), _integration_routes(manager), _monitor_routes(manager),
+                 _agent_routes(manager, dialogs)):
         table.update(area)
     return table
 

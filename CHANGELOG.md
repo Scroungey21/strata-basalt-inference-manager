@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.0.20, local coding agent
+
+- The Agent page installs managed OMP 19.6.0 on request and connects it to the model running in Serve. It streams chat and tool output and asks for approval before writes and commands.
+- Agent can reopen conversations from the current workspace, navigate the session tree, mention files, and show recorded plans and changes. Use the composer to steer, queue or stop a turn.
+- Models that advertise image input accept pasted or selected PNG and JPEG images in Agent, up to four images and 512 KiB total per message.
+- Models attaches companion files only to saved Strata profiles. Overview distinguishes configured addresses from active endpoints. Browser Back and Forward restore the page and tab, and status polling announces changes only when they occur.
+
 ## v0.0.11, live monitor and honest resource limits
 
 Versions now read `<stable super major>.<major>.<minor><bugfix>`: 0.0.11 is minor update 1, bugfix 1. This release was called 5.8.0 under the old scheme; every earlier entry below keeps its old number.
