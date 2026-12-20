@@ -2,7 +2,7 @@
 # FILE: StrataManager.py
 # WHAT: Starts the local GUI server and owns manager state: profiles, runtimes, launch, integrations, Hugging Face.
 # ROLE: entrances
-# TALKS TO: AgentBridge.py, AgentRuntime.py, ApiRoutes.py, ApiRouter.py, BasaltSetup.py, DiagnosticsReport.py, EngineProbe.py, FileDialogs.py, LiveMonitor.py, ModelDownloads.py, PerformanceLab.py, ResourceLimits.py, RuntimeAdapters.py, RuntimeUpdater.py, StrataServer.py
+# TALKS TO: AgentBridge.py, AgentRuntime.py, ApiRoutes.py, ApiRouter.py, BasaltSetup.py, Conversations.py, CuratedCatalog.py, DiagnosticsReport.py, EngineProbe.py, FileDialogs.py, HardwareCalibration.py, LiveMonitor.py, MagnitudeServer.py, ModelDownloads.py, OptimizationLab.py, PerformanceLab.py, ResourceLimits.py, RuntimeAdapters.py, RuntimeUpdater.py, StrataServer.py
 # EDIT HERE: ApiRoutes.py for API routes; Handler for auth and error mapping; StrataManager for behaviour
 # WHY LONG: the manager class still owns several things; split one owner at a time (see DECISIONS.md backlog)
 """Local Inference Manager backend. Windows-first, standard library only."""
@@ -49,16 +49,21 @@ from EngineProbe import poll as probe_engine, request_detail as engine_request_d
 from LiveMonitor import LiveMonitor
 from ResourceLimits import caps_rows, derive as derive_limits, is_elevated
 from BasaltSetup import BasaltSetup, is_prepared as basalt_is_prepared, launch_environment as basalt_launch_environment
-from RuntimeAdapters import find_python312, probe_runtime, runtime_identity
+from RuntimeAdapters import find_python312, probe_runtime, runtime_identity, runtime_for_model, is_nemochonk, version_satisfies, STRATA_KINDS, RUNTIME_NAMES
 import StrataServer
+import MagnitudeServer
 from ApiRouter import LocalApiRouter
 from DiagnosticsReport import build_report
 from PerformanceLab import PerformanceLab
 from RuntimeUpdater import install_release as install_runtime_release, install_single_file
 from ModelDownloads import ModelDownloads
+from CuratedCatalog import CuratedCatalog, profile_fingerprint
+from Conversations import Conversations
+from HardwareCalibration import HardwareCalibration
+from OptimizationLab import OptimizationLab
 
 APP_NAME = "Local Inference Manager"
-APP_VERSION = "0.0.20"
+APP_VERSION = "0.0.30"
 DEFAULT_PORT = 8081
 # Basalt's Python environment, requirements and CUDA 13 wheels are prepared without
 # user action when a runtime is registered or the manager starts. Default: on.
@@ -513,14 +518,19 @@ class StrataManager:
         self._hardware_cache_lock = threading.Lock()
         self.state = self._load_state()
         self.basalt_setup = BasaltSetup(self.runtime_by_id, self._save_state, self._log)
-        self.api_router = LocalApiRouter(self._router_routes, self._log)
+        self.api_router = LocalApiRouter(self._router_runtime_routes, self._log)
         self.performance_lab = PerformanceLab(self.root, self.hardware, self.server_status, self._log)
+        self.calibration = HardwareCalibration(self.root, self.hardware)
+        self.optimization = OptimizationLab(self.root, self.optimization_target, self.apply_trial_cpu, self.start_performance_benchmark,
+                                            self.performance_lab.status, self.performance_lab.cancel)
         self.monitor = LiveMonitor(self.server_status, probe_engine, self.hardware, self._engine_log_tail, self._log)
         self.agent = AgentRuntime(self.root, AgentBridge(self._log, kill_process_tree), self.agent_engine, self._github_json,
                                   install_single_file, lambda: self.state.setdefault("agent", {}), self._save_state, self._log)
         self.hf_token = self._load_hf_token()
         self.downloads = ModelDownloads(lambda: self.state.setdefault("hfDownloadJobs", {}), self._save_state, self._log,
                                         lambda: self.hf_token, self._register_completed_download, f"LocalInferenceManager/{APP_VERSION}")
+        self.catalog = CuratedCatalog(self.downloads.start, lambda: self.state.get("profiles", []), self.runtime_by_id)
+        self.conversations = Conversations(lambda: self.state.setdefault("conversations", {}), self._save_state, self.agent_engine)
         self.engine_info: dict[str, Any] = {"features": "", "help": "", "flags": [], "featureMap": {}, "serve": False}
         self.omp_info: dict[str, Any] = {}
         self.opencode_info: dict[str, Any] = {}
@@ -727,14 +737,15 @@ class StrataManager:
             if not profile.get("Model"):
                 raise ValueError("Select a main model before saving this profile")
             model_path = pathlib.Path(str(profile.get("Model", "")))
-            if model_path.suffix.lower() not in {".strata", ".basalt"}:
-                raise ValueError("The selected file is not yet supported as a directly launchable main model. .gguf and safetensors files remain catalogued until a compatible runtime/import adapter is registered.")
+            expected_kind = runtime_for_model(model_path, profile.get("RuntimeKind", ""))
+            if not expected_kind:
+                raise ValueError("The selected file requires a matching runtime. Choose a native pack or a GGUF explicitly supported by Magnitude.")
             profile["ModelFormat"] = model_path.suffix.lower().lstrip(".")
-            expected_kind = "basalt" if model_path.suffix.lower() == ".basalt" else "strata-q4-lite"
             profile["RuntimeKind"] = expected_kind
             chosen_runtime = self.runtime_by_id(profile.get("RuntimeId"))
-            if not chosen_runtime or chosen_runtime.get("kind") != expected_kind or not pathlib.Path(chosen_runtime.get("path", "")).is_file():
-                profile["RuntimeId"] = self._first_runtime_id(expected_kind)
+            minimum = str(profile.get("MinRuntimeVersion") or "")
+            if not chosen_runtime or chosen_runtime.get("kind") != expected_kind or not pathlib.Path(chosen_runtime.get("path", "")).is_file() or not version_satisfies(chosen_runtime.get("version", ""), minimum):
+                profile["RuntimeId"] = self._first_runtime_id(expected_kind, minimum)
             if expected_kind == "basalt":
                 # Basalt packs carry their own vision implementation; Strata-only companions
                 # must never leak into a Basalt launch profile.
@@ -742,7 +753,11 @@ class StrataManager:
             profile["EnginePort"] = safe_int(profile.get("EnginePort"), DEFAULT_PORT, 1, 65535)
             profile["LanPort"] = safe_int(profile.get("LanPort"), DEFAULT_LAN_PORT, 1, 65535)
             profile["Context"] = min(safe_int(profile.get("Context"), 131072, 2048, 2097152), safe_int(profile.get("ContextMax"), Q4_STRATA_FAMILY_CEILING, 2048, 2097152))
+            profile.pop("LastQualification", None)
             existing = next((x for x in self.state["profiles"] if x.get("Id") == profile["Id"]), None)
+            evidence = (existing or {}).get("LastQualification") or {}
+            if evidence.get("fingerprint") == profile_fingerprint(profile):
+                profile["LastQualification"] = evidence
             if existing is None:
                 self.state["profiles"].append(profile)
             else:  # swap the list slot in one step; clear()+update() could be saved half-empty
@@ -759,7 +774,10 @@ class StrataManager:
             raise ValueError("Unknown companion role")
         field, suffix = roles[role]
         with self.lock:
-            original = self._companion_profile(profile_id)["Model"]
+            profile = self._companion_profile(profile_id)
+            if role == "ple" and profile.get("RuntimeKind") == "strata-nemochonk":
+                raise ValueError("NemoChonk does not use a separate PLE component")
+            original = profile["Model"]
         picked = choose_path("file", [suffix])
         if not picked:
             return None
@@ -886,8 +904,8 @@ class StrataManager:
                 return runtime
         return None
 
-    def _first_runtime_id(self, kind: str) -> str:
-        match = next((r for r in self.state.get("runtimes", []) if r.get("kind") == kind and pathlib.Path(r.get("path", "")).is_file()), None)
+    def _first_runtime_id(self, kind: str, minimum: str = "") -> str:
+        match = next((r for r in self.state.get("runtimes", []) if r.get("kind") == kind and pathlib.Path(r.get("path", "")).is_file() and version_satisfies(r.get("version", ""), minimum)), None)
         return str(match.get("id", "")) if match else ""
 
     def runtime_candidates(self, include_registered: bool = True) -> list[dict[str, Any]]:
@@ -928,6 +946,19 @@ class StrataManager:
                     key = os.path.normcase(os.path.abspath(str(candidate)))
                     if key not in seen:
                         found.append({"path": str(candidate), "kind": "basalt", "source": "discovered"}); seen.add(key)
+        extra = []
+        strata_components = pathlib.Path(os.environ.get("LOCALAPPDATA", str(pathlib.Path.home()))) / "Strata" / "components"
+        if strata_components.is_dir():
+            extra.extend((path, "strata-nemochonk") for path in strata_components.rglob("strata-nemochonk.exe"))
+        if managed.is_dir():
+            for kind in ("strata-nemochonk", "magnitude"):
+                extra.extend((path, kind) for path in managed.rglob(kind + ".exe"))
+        for path, kind in extra:
+            if path.is_file():
+                key = os.path.normcase(os.path.abspath(str(path)))
+                if key not in seen:
+                    found.append({"path": str(path), "kind": kind, "source": "discovered"})
+                    seen.add(key)
         for path in basalt_paths:
             key = os.path.normcase(os.path.abspath(path))
             if key not in seen:
@@ -949,7 +980,7 @@ class StrataManager:
         model = pathlib.Path(str(profile.get("Model", "")).strip()).expanduser()
         if not model.is_file():
             raise ValueError(f"The selected model file is missing: {model}")
-        expected_kind = "strata-q4-lite" if model.suffix.lower() == ".strata" else "basalt" if model.suffix.lower() == ".basalt" else ""
+        expected_kind = runtime_for_model(model, profile.get("RuntimeKind", ""))
         if not expected_kind:
             raise ValueError("No launch adapter is installed for this model format. Select a .strata or .basalt main model.")
         profile["RuntimeKind"] = expected_kind
@@ -969,6 +1000,14 @@ class StrataManager:
             self._log(f"No matching runtime found for {model}", "ERROR")
             raise ValueError("No installed compatible runtime was found. Checked saved registrations, PATH, standard installation locations and the manager-owned managed-runtimes folder. Add a custom executable in Runtime Manager if it is stored elsewhere." + detail)
         preferred = str(profile.get("RuntimeId") or "")
+        minimum = str(profile.get("MinRuntimeVersion") or "")
+        if expected_kind == "basalt" and is_nemochonk(model):
+            minimum = minimum or "0.9.0"
+        if expected_kind == "strata-nemochonk":
+            minimum = minimum or "0.1.85"
+        refreshed = [item for item in refreshed if version_satisfies(item.get("version", ""), minimum)]
+        if not refreshed:
+            raise ValueError(f"No installed compatible runtime was found for {expected_kind} {minimum} or later. Install the recommended engine build.")
         runtime = next((x for x in refreshed if x.get("id") == preferred), None)
         if runtime is None:
             active = self.runtime_by_id(self.state.get("activeRuntimeId", ""))
@@ -990,18 +1029,18 @@ class StrataManager:
         return {"profile": profile, "runtime": {k: v for k, v in runtime.items() if k not in {"probeText", "python", "setupLog"}}, "state": self.app_state()}
 
     def add_runtime(self, path: str, kind: str, persist: bool = True) -> dict[str, Any]:
-        if kind not in {"strata-q4-lite", "basalt"}:
-            raise ValueError("Choose a supported runtime adapter: Strata Q4-Lite or Basalt")
+        if kind not in RUNTIME_NAMES:
+            raise ValueError("Choose Strata Q4-Lite, Strata NemoChonk, Basalt or Magnitude")
         selected = pathlib.Path(path).expanduser()
         if selected.is_dir():
-            selected = selected / ("strata-q4-lite.exe" if kind == "strata-q4-lite" else "basalt.exe")
+            selected = selected / (kind + ".exe")
         # The browser supplies this path and probing runs the file, so only the engine's own name is accepted.
         if selected.stem.lower() != kind:
             raise ValueError(f"Select the engine executable ({kind}.exe), not '{selected.name}'")
         info = probe_runtime(str(selected), kind)
         rid = runtime_identity(str(selected), kind)
         record = {
-            "id": rid, "kind": kind, "name": f"{'Strata Q4-Lite' if kind == 'strata-q4-lite' else 'Basalt'} {info.get('version', 'Unknown')}",
+            "id": rid, "kind": kind, "name": f"{RUNTIME_NAMES[kind]} {info.get('version', 'Unknown')}",
             "path": info["path"], "version": info.get("version", "Unknown"), "ready": bool(info.get("ready")),
             "status": info.get("status", "Inspected"), "error": info.get("error", ""),
             "features": info.get("features", {}), "flags": info.get("flags", []),
@@ -1098,8 +1137,8 @@ class StrataManager:
             # Strata Q4-Lite availability is determined by the actual executable.
             # Help output parsing is advisory only; the adapter attempts the
             # documented command and validates the live API after process start.
-            server_ready = r.get("kind") != "strata-q4-lite" or (path_exists and StrataServer.find_control(r.get("path", "")) is not None)
-            launch_ready = bool(path_exists and server_ready) if r.get("kind") == "strata-q4-lite" else bool(path_exists and r.get("ready"))
+            server_ready = r.get("kind") not in STRATA_KINDS or (path_exists and StrataServer.find_control(r.get("path", "")) is not None)
+            launch_ready = bool(path_exists and server_ready) if r.get("kind") in STRATA_KINDS else bool(path_exists and r.get("ready"))
             if r.get("kind") == "basalt":
                 env_path = pathlib.Path(r.get("envPath") or (pathlib.Path(r.get("root", "")) / ".venv"))
                 venv_ready = (env_path / "Scripts" / "python.exe").is_file()
@@ -1110,7 +1149,7 @@ class StrataManager:
                 launch_ready = launch_ready and venv_ready and cuda_ready and hardware.get("supported") is not False
             else:
                 venv_ready, cuda_ready, hardware_status = True, True, "Not applicable"
-            record = {**r, "ready": (path_exists if r.get("kind") == "strata-q4-lite" else bool(r.get("ready"))), "exists": path_exists, "serverReady": server_ready, "launchReady": launch_ready, "venvReady": venv_ready, "cudaReady": cuda_ready, "hardwareStatus": hardware_status, "active": r.get("id") == self.state.get("activeRuntimeId")}
+            record = {**r, "ready": (path_exists if r.get("kind") in STRATA_KINDS else bool(r.get("ready"))), "exists": path_exists, "serverReady": server_ready, "launchReady": launch_ready, "venvReady": venv_ready, "cudaReady": cuda_ready, "hardwareStatus": hardware_status, "active": r.get("id") == self.state.get("activeRuntimeId")}
             out.append({k: v for k, v in record.items() if k not in {"probeText", "python", "setupLog"}})
         return out
 
@@ -1158,8 +1197,8 @@ class StrataManager:
             "hiddenSize": config.get("hidden_size") or config.get("n_embd"),
         }
 
-    def _local_compatibility(self, fmt: str, size: int, runtime_summaries: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-        kind = "strata-q4-lite" if fmt == "strata" else "basalt" if fmt == "basalt" else ""
+    def _local_compatibility(self, fmt: str, size: int, runtime_summaries: list[dict[str, Any]] | None = None, runtime_kind: str = "") -> dict[str, Any]:
+        kind = runtime_kind or ("strata-q4-lite" if fmt == "strata" else "basalt" if fmt == "basalt" else "")
         available_runtimes = runtime_summaries if runtime_summaries is not None else self.runtime_summaries()
         runtimes = [r for r in available_runtimes if kind and r.get("kind") == kind]
         ready = any(r.get("launchReady") for r in runtimes)
@@ -1210,11 +1249,15 @@ class StrataManager:
                         size = file_path.stat().st_size
                         ext = file_path.suffix.lower()
                         if ext == ".strata":
-                            kind, runtime_kind, compat = "pack", "strata-q4-lite", "Strata Q4-Lite"
+                            if re.search(r"(?i)(mtp|vision|loop)", file_path.name):
+                                continue
+                            runtime_kind = runtime_for_model(file_path)
+                            kind, compat = "pack", RUNTIME_NAMES[runtime_kind]
                         elif ext == ".basalt":
                             kind, runtime_kind, compat = "pack", "basalt", "Basalt"
                         elif ext == ".gguf":
-                            kind, runtime_kind, compat = "weights", "", "No GGUF runtime registered yet"
+                            runtime_kind = runtime_for_model(file_path)
+                            kind, compat = ("pack", "Magnitude family · local validation required") if runtime_kind else ("weights", "No matching GGUF family detected")
                         else:
                             continue
                         entries.append({"id": runtime_identity(str(file_path), ext), "name": file_path.name, "path": str(file_path.resolve()), "format": ext.lstrip("."), "kind": kind, "size": size, "runtimeKind": runtime_kind, "compatibility": compat, "context": self._read_context_metadata(base_path), "root": str(root)})
@@ -1230,7 +1273,7 @@ class StrataManager:
             if folder_key not in metadata_cache:
                 metadata_cache[folder_key] = self._local_model_metadata(folder)
             entry["modelInfo"] = metadata_cache[folder_key]
-            entry["analysis"] = self._local_compatibility(entry.get("format", ""), int(entry.get("size") or 0), runtime_cache)
+            entry["analysis"] = self._local_compatibility(entry.get("format", ""), int(entry.get("size") or 0), runtime_cache, entry.get("runtimeKind", ""))
             entry["compatibility"] = entry["analysis"]["status"]
             if entry.get("format") == "gguf":
                 entry["quantization"] = self._hf_quant_label(entry.get("name", ""))
@@ -1267,8 +1310,8 @@ class StrataManager:
     def import_library_model(self, item_id: str) -> dict[str, Any]:
         item = next((x for x in self.state.get("libraryCache", []) if x.get("id") == item_id), None)
         if not item: raise ValueError("Model library entry not found; rescan the configured roots")
-        if item.get("format") not in {"strata", "basalt"}:
-            raise ValueError("This file is indexed but is not directly launchable yet. GGUF and safetensors remain catalogued until a matching runtime/import adapter is registered.")
+        if item.get("format") not in {"strata", "basalt"} and item.get("runtimeKind") != "magnitude":
+            raise ValueError("This indexed file requires a compatible runtime or conversion")
         path = pathlib.Path(item["path"]).resolve()
         result = self.scan_model_folder(str(path.parent), None)
         profile = result["profile"]
@@ -1287,6 +1330,10 @@ class StrataManager:
             profile["ContextSource"] = detected["source"]
             profile["Context"] = min(safe_int(profile.get("Context"), 8192, 2048, 2097152), detected["max"])
             profile["Ple"] = profile["Mtp"] = profile["Vision"] = profile["Loop"] = None
+        elif profile["RuntimeKind"] == "strata-nemochonk":
+            profile.update({"ContextMax": 1048576, "Context": 32768, "ContextSource": "NemoChonk upstream 1M context"})
+        elif profile["RuntimeKind"] == "magnitude":
+            profile.update({"ContextMax": 32768, "Context": 16384, "ContextSource": "Conservative Magnitude initial context; runtime validates the ceiling"})
         else:
             detected = self.detect_context(path.parent, path)
             profile["ContextMax"] = detected["max"]
@@ -1309,6 +1356,7 @@ class StrataManager:
         ggufs = [x for x in files if x.suffix.lower() == ".gguf"]
         model_candidates = [x for x in strata if not re.search(r"(?i)(mtp|vision|loop)", x.name)]
         model_candidates += basalt
+        model_candidates += [x for x in ggufs if runtime_for_model(x) == "magnitude"]
         # Prefer the existing profile's main model, then a clearly named balanced
         # pack, then the shortest candidate. Keep Strata and Basalt packs distinct.
         model_candidates.sort(key=lambda x: (
@@ -1319,8 +1367,12 @@ class StrataManager:
         if not model_candidates:
             raise ValueError("No directly launchable .strata or .basalt model found. Raw GGUF and safetensors files can be indexed in the global library but require a compatible import/runtime adapter.")
         model = next((x for x in model_candidates if existing and str(x) == existing.get("Model")), None) or model_candidates[0]
-        runtime_kind = "basalt" if model.suffix.lower() == ".basalt" else "strata-q4-lite"
+        runtime_kind = runtime_for_model(model)
         detected = self.detect_context(root, model) if runtime_kind == "strata-q4-lite" else self._read_context_metadata(root)
+        if is_nemochonk(model):
+            detected = {"max": 1048576, "source": "Mistral 5 Nano upstream context ceiling", "detectedModelMax": 1048576, "engineCeiling": 1048576}
+        if runtime_kind == "magnitude" and not detected.get("max"):
+            detected = {"max": 32768, "source": "Conservative Magnitude start; runtime validates model context"}
         if runtime_kind == "basalt" and not detected.get("max"):
             detected = {"max": 8192, "source": "Conservative Basalt initial context; no local model metadata detected", "detectedModelMax": None, "engineCeiling": None}
         elif runtime_kind == "basalt":
@@ -1337,7 +1389,7 @@ class StrataManager:
         profile["RuntimeKind"] = runtime_kind
         profile["RuntimeId"] = profile.get("RuntimeId") or self._first_runtime_id(runtime_kind)
         profile["ModelFormat"] = model.suffix.lower().lstrip(".")
-        if runtime_kind == "strata-q4-lite":
+        if runtime_kind in STRATA_KINDS:
             profile["Ple"] = profile.get("Ple") if profile.get("Ple") and pathlib.Path(profile["Ple"]).is_file() else (str(ple.resolve()) if ple else None)
             profile["Mtp"] = profile.get("Mtp") if profile.get("Mtp") and pathlib.Path(profile["Mtp"]).is_file() else (str(mtp.resolve()) if mtp else None)
             profile["Vision"] = profile.get("Vision") if profile.get("Vision") and pathlib.Path(profile["Vision"]).is_file() else (str(vision.resolve()) if vision else None)
@@ -1346,7 +1398,8 @@ class StrataManager:
             profile["Ple"] = profile["Mtp"] = profile["Vision"] = profile["Loop"] = None
         profile["ContextMax"] = detected["max"]
         profile["ContextSource"] = detected["source"]
-        profile["Context"] = min(safe_int(profile.get("Context"), min(131072, detected["max"]), 2048, 2097152), detected["max"])
+        default_context = 32768 if is_nemochonk(model) else min(131072, detected["max"])
+        profile["Context"] = min(safe_int(profile.get("Context"), default_context, 2048, 2097152), detected["max"])
         profile["DetectedFiles"] = [{"path": str(x.resolve()), "name": x.name, "type": x.suffix.lower(), "size": x.stat().st_size} for x in files]
         self._normalize_profile(profile)
         return {"profile": profile, "files": profile["DetectedFiles"], "context": detected, "candidateModels": [str(x.resolve()) for x in model_candidates], "ggufs": [str(x.resolve()) for x in ggufs]}
@@ -1414,7 +1467,10 @@ class StrataManager:
         """Rebuild the per-limit report (what was asked, what is in force) for the running server."""
         data = self.server_data
         if data and data.get("limits"):
-            data["caps"] = caps_rows(self._limits_for(data["profileSnapshot"]), data["limits"], data["runtimeKind"], is_elevated(),
+            current = self._limits_for(data["profileSnapshot"])
+            if data.get("trialCpuCap") is not None:
+                current["cpuCap"] = data["trialCpuCap"]
+            data["caps"] = caps_rows(current, data["limits"], data["runtimeKind"], is_elevated(),
                                      data.get("jobMessage", ""), data.get("gpuMessage", ""))
 
     def hardware(self, force: bool = False) -> dict[str, Any]:
@@ -1955,9 +2011,9 @@ class StrataManager:
         model_id = str(server.get("modelId") or "")
         port = safe_int(server.get("port"), safe_int(profile.get("EnginePort"), DEFAULT_PORT), 1, 65535)
         if not model_id: raise ValueError("The running server has not advertised its exact model ID")
-        direct = f"http://127.0.0.1:{port}/v1"
+        direct = str(server.get("baseUrl") or f"http://127.0.0.1:{port}/v1")
         if self.api_router.status().get("running"):
-            matching = next((r for r in self._router_routes() if r.get("enabled", True) and r.get("targetModel") == model_id and r.get("baseUrl") == direct), None)
+            matching = next((r for r in reversed(self._router_runtime_routes()) if r.get("enabled", True) and r.get("targetModel") == model_id and r.get("baseUrl") == direct), None)
             if matching:
                 return self.api_router.status()["baseUrl"], str(matching["alias"])
         return direct, model_id
@@ -2025,11 +2081,36 @@ class StrataManager:
         routes = self._router_config().get("routes", [])
         return [r for r in routes if isinstance(r, dict)]
 
+    def _router_runtime_routes(self) -> list[dict[str, Any]]:
+        routes = self._router_routes()
+        data = self.server_data or {}
+        if self._router_config().get("stableAlias") and data.get("ready") and not data.get("paused") and self.proc and self.proc.poll() is None and not any(r.get("alias") == "lim-active" for r in routes):
+            return [*routes, {"id": "managed-active", "alias": "lim-active", "name": "Current managed model",
+                              "enabled": True, "baseUrl": f"http://127.0.0.1:{data['port']}{data.get('apiPath', '/v1')}",
+                              "targetModel": data["modelId"], "profileId": data.get("profileId", ""), "apiKey": ""}]
+        return routes
+
+    def enable_stable_endpoint(self) -> dict[str, Any]:
+        if any(route.get("alias") == "lim-active" for route in self._router_routes()):
+            raise ValueError("A user-configured lim-active alias already exists. Rename it before enabling the managed alias.")
+        cfg = self._router_config()
+        previous = cfg.get("stableAlias", False)
+        cfg["stableAlias"] = True
+        try:
+            if not self.api_router.status().get("running"):
+                self.router_start()
+        except Exception:
+            cfg["stableAlias"] = previous
+            raise
+        self._save_state()
+        return self.router_status()
+
     def router_status(self) -> dict[str, Any]:
         status = self.api_router.status()
         cfg = self._router_config()
         safe_routes = [{k: v for k, v in r.items() if k not in {"apiKey", "token", "secret"}} for r in self._router_routes()]
-        return {**status, "configuredPort": safe_int(cfg.get("port"), 8090, 1, 65535), "routes": safe_routes, "routeCount": len(safe_routes)}
+        return {**status, "configuredPort": safe_int(cfg.get("port"), 8090, 1, 65535), "routes": safe_routes, "routeCount": len(safe_routes),
+                "stableAlias": "lim-active" if cfg.get("stableAlias") else "", "stableAvailable": any(r.get("id") == "managed-active" for r in self._router_runtime_routes())}
 
     @staticmethod
     def _validate_router_base(base_url: str) -> str:
@@ -2053,6 +2134,8 @@ class StrataManager:
         if urllib.parse.urlsplit(base_url).port == router_port:
             raise ValueError("A route cannot point at the API Router's own port; that would proxy requests to itself")
         cfg = self._router_config()
+        if alias == "lim-active" and cfg.get("stableAlias"):
+            raise ValueError("lim-active is reserved for the managed stable endpoint")
         routes = self._router_routes()
         existing = next((r for r in routes if r.get("alias") == alias), None)
         if api_key.strip():
@@ -2076,7 +2159,7 @@ class StrataManager:
             raise ValueError("Start the selected model and wait for the API to become ready before adding it to the router")
         # The route must point at the engine itself. _client_endpoint may answer with the router's own URL, which would loop.
         model_id = str(server.get("modelId") or "")
-        base = f"http://127.0.0.1:{safe_int(server.get('port'), DEFAULT_PORT, 1, 65535)}/v1"
+        base = str(server.get("baseUrl") or f"http://127.0.0.1:{safe_int(server.get('port'), DEFAULT_PORT, 1, 65535)}/v1")
         if not model_id: raise ValueError("The running server has not advertised its exact model ID")
         default_alias = re.sub(r"[^a-z0-9._-]+", "-", (profile.get("Name") or model_id).lower()).strip("-._")[:60] or "local-model"
         return self.router_add_route(alias or default_alias, str(profile.get("Name") or model_id), base, model_id, "", str(profile.get("Id") or ""))
@@ -2103,7 +2186,8 @@ class StrataManager:
 
     def router_start(self, port: int | None = None) -> dict[str, Any]:
         cfg = self._router_config(); chosen = safe_int(port if port is not None else cfg.get("port"), 8090, 1024, 65535)
-        if not self._router_routes(): raise ValueError("Add at least one backend route before starting the API Router")
+        if not self._router_routes() and not cfg.get("stableAlias"):
+            raise ValueError("Add at least one backend route before starting the API Router")
         self.api_router.start(chosen)
         cfg["port"] = chosen; cfg["enabled"] = True; self._save_state()
         return self.router_status()
@@ -2212,15 +2296,23 @@ class StrataManager:
         """Build the engine command. With preview=True nothing is installed or written: a GET must not start pip."""
         runtime_id = p.get("RuntimeId") or self.state.get("activeRuntimeId")
         runtime = self.runtime_by_id(runtime_id)
-        if not runtime or runtime.get("kind") != p.get("RuntimeKind"):
-            runtime = next((r for r in self.state.get("runtimes", []) if r.get("kind") == p.get("RuntimeKind")), None)
+        minimum = str(p.get("MinRuntimeVersion") or "")
+        if not runtime or runtime.get("kind") != p.get("RuntimeKind") or not version_satisfies(runtime.get("version", ""), minimum):
+            runtime = next((r for r in self.state.get("runtimes", []) if r.get("kind") == p.get("RuntimeKind") and version_satisfies(r.get("version", ""), minimum)), None)
         if not runtime or not pathlib.Path(runtime.get("path", "")).is_file():
             raise ValueError(f"No installed {p.get('RuntimeKind', 'selected')} runtime. Add its executable in Runtime Manager.")
         if runtime.get("kind") != p.get("RuntimeKind"):
             raise ValueError(f"Profile requires {p.get('RuntimeKind')} but the selected runtime is {runtime.get('kind')}. Choose a matching runtime in Inference Setup.")
-        if runtime.get("kind") == "strata-q4-lite" and not StrataServer.find_control(runtime["path"]):
+        if runtime.get("kind") == "magnitude":
+            if not pathlib.Path(str(p.get("Model", ""))).is_file() or pathlib.Path(p["Model"]).suffix.lower() != ".gguf":
+                raise ValueError("Magnitude requires an existing GGUF model")
+            built = MagnitudeServer.build_command(runtime, p, safe_int(p.get("EnginePort"), DEFAULT_PORT, 1, 65535), self.root, preview)
+            limits = self._limits_for(p)
+            limits["cpuCap"] = None  # Magnitude owns its contained process tree and automatic tier budget.
+            return {**built, "limits": limits}
+        if runtime.get("kind") in STRATA_KINDS and not StrataServer.find_control(runtime["path"]):
             # An engine without Strata's server component cannot serve; use one that can.
-            usable = next((r for r in self.state.get("runtimes", []) if r.get("kind") == "strata-q4-lite"
+            usable = next((r for r in self.state.get("runtimes", []) if r.get("kind") == runtime.get("kind")
                            and pathlib.Path(r.get("path", "")).is_file() and StrataServer.find_control(r["path"])), None)
             if usable:
                 self._log(f"Strata engine {runtime['path']} has no server component; using {usable['path']} instead")
@@ -2254,28 +2346,32 @@ class StrataManager:
             # Re-probe the executable immediately before building its command.
             # A missing optional --port flag is not a blocker; it activates the
             # documented native-port proxy path below.
-            fresh = probe_runtime(runtime["path"], "strata-q4-lite")
+            fresh = probe_runtime(runtime["path"], runtime["kind"])
             runtime.update({"version": fresh.get("version", runtime.get("version", "Unknown")), "ready": bool(pathlib.Path(runtime["path"]).is_file()), "status": fresh.get("status", "Inspected"), "error": fresh.get("error", ""), "features": fresh.get("features", {}), "flags": fresh.get("flags", []), "compatible": fresh.get("compatible", False), "serveSupported": fresh.get("serveSupported", False), "modelSupported": fresh.get("modelSupported", False), "portSupported": fresh.get("portSupported", False), "nativePort": fresh.get("nativePort", 8080), "probeValidated": fresh.get("probeValidated", False), "probeText": fresh.get("probeText", "")})
             self._save_state()
-            self.state["enginePath"] = runtime["path"]
-            self.inspect_engine()
+            if runtime["kind"] == "strata-q4-lite":
+                self.state["enginePath"] = runtime["path"]
+                self.inspect_engine()
             if not pathlib.Path(runtime["path"]).is_file():
                 raise ValueError("The selected Strata Q4-Lite executable disappeared. Re-select it in Runtime Manager.")
             launch_env = None
         port = safe_int(p.get("EnginePort"), DEFAULT_PORT, 1, 65535)
         model = pathlib.Path(str(p.get("Model", "")))
         if not model.is_file(): raise ValueError("The selected model file is missing")
-        if runtime.get("kind") == "strata-q4-lite":
-            if model.suffix.lower() != ".strata": raise ValueError("Strata Q4-Lite requires a .strata main model")
-            self.state["enginePath"] = runtime["path"]
+        if runtime.get("kind") in STRATA_KINDS:
+            if runtime_for_model(model) != runtime["kind"]:
+                raise ValueError("The selected Strata pack requires a different engine family")
+            if runtime["kind"] == "strata-q4-lite":
+                self.state["enginePath"] = runtime["path"]
             context = min(safe_int(p.get("Context"), 131072, 2048, 2097152), safe_int(p.get("ContextMax"), Q4_STRATA_FAMILY_CEILING, 2048, 2097152))
             logs = self.root / "logs"
-            logs.mkdir(exist_ok=True)
+            if not preview:
+                logs.mkdir(exist_ok=True)
             limits = self._limits_for(p)
             # The LAN relay forwards every path, so the request monitor (which holds prompt text) stays off while it is on.
             server = StrataServer.build_command(runtime["path"], p, port, context, self.root / "runtime-configs",
                                                 self.root / "strata-tokenizers", logs / f"strata-engine-{p.get('Id', 'profile')}.log",
-                                                vram_reserve_mib=limits["vramReserveMiB"], api_monitor=not p.get("Lan"))
+                                                vram_reserve_mib=limits["vramReserveMiB"], api_monitor=not p.get("Lan"), preview=preview)
             if limits["ramKeepGiB"] > 0:
                 server["env"]["STRATA_RAM_KEEP_GIB"] = str(limits["ramKeepGiB"])
             self._log(f"Strata server component {server['control']['version']} at {server['control']['root']}; run config {server['configPath']}; keeps {server['env'].get('STRATA_RAM_KEEP_GIB', 'default')} GiB RAM and {limits['vramReserveMiB']} MiB VRAM free")
@@ -2319,6 +2415,14 @@ class StrataManager:
                     if gpu_mode == "pool": raise ValueError("Basalt pool mode does not accept gpu-share")
                     item["gpu-share"] = gpu_share
                 vision = str(profile.get("BasaltVision") or "off")
+                if is_nemochonk(model_path):
+                    if not runtime.get("features", {}).get("mistral5"):
+                        raise ValueError("Mistral 5 Nano requires Basalt 0.9.0 or newer (0.10.0 recommended)")
+                    if item["kv"] not in {"int8", "fp8"}:
+                        raise ValueError("Mistral 5 Nano Basalt KV must be int8 or fp8")
+                    if vision not in {"off", "dynamic"}:
+                        raise ValueError("Mistral 5 Nano Basalt vision supports dynamic or off")
+                    item["spec"] = safe_int(profile.get("Spec"), 4, 0, 16)
                 if vision != "off": item["vision"] = vision
                 return item
             router_profiles = [p]
@@ -2351,6 +2455,11 @@ class StrataManager:
                 "models": entries,
                 "server": {"host": "127.0.0.1", "port": port},
             }
+            if any(is_nemochonk(entry["model"]) for entry in entries):
+                config["engine"].pop("resident-experts", None)
+                for entry in entries:
+                    if not is_nemochonk(entry["model"]):
+                        entry["resident-experts"] = bool(p.get("BasaltResidentExperts", True))
             disk_cache = safe_int(p.get("BasaltConversationCacheDiskMiB"), 0, 0, 1048576)
             if disk_cache > 0:
                 config["engine"]["conversation-cache-disk-mib"] = disk_cache
@@ -2485,12 +2594,13 @@ class StrataManager:
             self._start_engine(built, out_path, err_path)
             self.server_data = {
                 "pid": self.proc.pid, "port": public_port, "nativePort": public_port,
+                "apiPath": built.get("apiPath", "/v1"), "readyFile": built.get("readyFile", ""),
                 "lan": bool(p.get("Lan")), "lanReady": False, "lanMessage": "LAN relay disabled",
                 "lanPort": lan_port, "lanIP": "", "started": now_stamp(), "startEpoch": time.time(),
                 "ready": False, "paused": False, "modelId": "", "health": None,
                 "stdout": str(out_path), "stderr": str(err_path), "profileId": p["Id"], "profileName": p["Name"],
                 "profileSnapshot": json.loads(json.dumps(p)), "runtimeKind": runtime_kind,
-                "runtimeName": runtime.get("name", runtime_kind), "runtimeId": runtime.get("id", ""),
+                "runtimeName": runtime.get("name", runtime_kind), "runtimeId": runtime.get("id", ""), "runtimeVersion": runtime.get("version"),
                 "runtimePath": engine, "configPath": built.get("configPath", ""), "resource": self._preset(p), "limits": built["limits"], "caps": [],
                 "jobMessage": "Applying process limits...", "gpuMessage": "GPU power cap pending", "lastError": "",
                 "apiProbeMessage": "Waiting for /v1/models", "stdoutLog": str(out_path), "stderrLog": str(err_path),
@@ -2499,7 +2609,10 @@ class StrataManager:
                 self.job = WindowsJob()
                 cpu_cap = built["limits"]["cpuCap"]
                 self.server_data["jobMessage"] = self.job.assign(self.proc, cpu_cap) if cpu_cap is not None else "No CPU limit at this setting"
-                self._apply_gpu_limit(p, self.server_data)
+                if runtime_kind == "magnitude":
+                    self.server_data["gpuMessage"] = "Magnitude manages its own memory placement; no system GPU power change"
+                else:
+                    self._apply_gpu_limit(p, self.server_data)
                 self._refresh_caps()
                 if p.get("Lan"):
                     self.server_data["lanReady"], self.server_data["lanMessage"], self.server_data["lanIP"] = self._start_lan_relay(public_port, lan_port)
@@ -2546,8 +2659,21 @@ class StrataManager:
     def _watch_startup(self, data: dict[str, Any]) -> None:
         """One probe of a starting engine: update `data` with loading progress or readiness."""
         port = data["port"]
-        test = self.test_api(f"http://127.0.0.1:{port}/v1", chat=False)
-        health = self._read_health(port)
+        api_path = data.get("apiPath", "/v1")
+        model_id = None
+        if data.get("runtimeKind") == "magnitude":
+            ready = read_json(pathlib.Path(data.get("readyFile") or ""), {})
+            model_id = ready.get("modelId") if isinstance(ready, dict) else None
+            if not model_id:
+                progress = read_json(pathlib.Path(data["readyFile"]).with_name("lim-progress.json"), {})
+                phase = progress.get("phase") if isinstance(progress, dict) else None
+                stage = progress.get("stage", "") if isinstance(progress, dict) else ""
+                data["apiProbeMessage"] = "Magnitude · " + (f"{phase} {stage}".strip() if phase else "Inspecting and preparing weight placement")
+                return
+            data["allocation"] = ready.get("allocation")
+        test = (self.test_api(f"http://127.0.0.1:{port}{api_path}", model_id=model_id, chat=False) if model_id else
+                self.test_api(f"http://127.0.0.1:{port}{api_path}", chat=False))
+        health = self._read_health(port) if data.get("runtimeKind") != "magnitude" else None
         data["health"] = health
         # Basalt's server answers /v1/models at once and loads the model behind it;
         # /health reports "loaded": false with a percent until the weights are placed.
@@ -2560,7 +2686,7 @@ class StrataManager:
             data["vision"] = test.get("vision") is True
             data["ready"] = True
             data["apiProbeMessage"] = "Model loaded; API ready"
-            self._log(f"API ready at http://127.0.0.1:{port}/v1; model id {test['modelId']}; loaded after {time.time() - data.get('startEpoch', time.time()):.0f}s")
+            self._log(f"API ready at http://127.0.0.1:{port}{api_path}; model id {test['modelId']}; loaded after {time.time() - data.get('startEpoch', time.time()):.0f}s")
         else:
             data["apiProbeMessage"] = test.get("message", "Waiting for API")
 
@@ -2628,7 +2754,7 @@ class StrataManager:
                     ctypes.WinDLL("psapi", use_last_error=True).GetProcessMemoryInfo(ctypes.c_void_p(int(self.proc._handle)), ctypes.byref(pmc), pmc.cb)
                     process_mem = pmc.WorkingSetSize
                 except Exception: pass
-            return {"running": True, "ready": bool(data.get("ready")), "paused": bool(data.get("paused")), "pid": self.proc.pid, "port": data.get("port"), "nativePort": data.get("nativePort", data.get("port")), "baseUrl": f"http://127.0.0.1:{data.get('port')}/v1", "lan": bool(data.get("lanReady")), "lanRequested": bool(data.get("lan")), "lanReady": bool(data.get("lanReady")), "lanMessage": data.get("lanMessage", ""), "lanUrl": f"http://{data.get('lanIP')}:{data.get('lanPort')}/v1" if data.get("lanReady") and data.get("lanIP") else "", "lanIP": data.get("lanIP"), "modelId": data.get("modelId"), "profileName": data.get("profileName"), "modelPath": (data.get("profileSnapshot") or {}).get("Model", ""), "profileId": data.get("profileId", ""), "runtimeKind": data.get("runtimeKind", ""), "runtimeName": data.get("runtimeName", ""), "uptime": age, "apiMessage": data.get("apiProbeMessage"), "jobMessage": data.get("jobMessage"), "gpuMessage": data.get("gpuMessage"), "cpuPct": cpu_pct, "processRam": process_mem, "gpu": selected_gpu, "resource": data.get("resource"), "logs": {"stdout": data.get("stdout"), "stderr": data.get("stderr")}, "exitCode": None, "caps": data.get("caps", [])}
+            return {"running": True, "ready": bool(data.get("ready")), "paused": bool(data.get("paused")), "pid": self.proc.pid, "port": data.get("port"), "nativePort": data.get("nativePort", data.get("port")), "baseUrl": f"http://127.0.0.1:{data.get('port')}{data.get('apiPath', '/v1')}", "lan": bool(data.get("lanReady")), "lanRequested": bool(data.get("lan")), "lanReady": bool(data.get("lanReady")), "lanMessage": data.get("lanMessage", ""), "lanUrl": f"http://{data.get('lanIP')}:{data.get('lanPort')}/v1" if data.get("lanReady") and data.get("lanIP") else "", "lanIP": data.get("lanIP"), "modelId": data.get("modelId"), "profileName": data.get("profileName"), "modelPath": (data.get("profileSnapshot") or {}).get("Model", ""), "profileId": data.get("profileId", ""), "runtimeKind": data.get("runtimeKind", ""), "runtimeName": data.get("runtimeName", ""), "uptime": age, "apiMessage": data.get("apiProbeMessage"), "jobMessage": data.get("jobMessage"), "gpuMessage": data.get("gpuMessage"), "cpuPct": cpu_pct, "processRam": process_mem, "gpu": selected_gpu, "resource": data.get("resource"), "logs": {"stdout": data.get("stdout"), "stderr": data.get("stderr")}, "exitCode": None, "caps": data.get("caps", []), "allocation": data.get("allocation")}
 
     def agent_engine(self) -> dict[str, Any]:
         """What the Agent page connects to: the running engine, with the context size of the profile it was started with."""
@@ -2637,6 +2763,7 @@ class StrataManager:
         snapshot = engine_data.get("profileSnapshot") or {}
         ready = bool(server.get("running") and server.get("ready") and server.get("modelId"))
         return {"ready": ready, "baseUrl": server.get("baseUrl") or "", "modelId": str(server.get("modelId") or ""),
+                "generation": engine_data.get("startEpoch") if ready else None,
                 "name": server.get("profileName") or "", "context": safe_int(snapshot.get("Context"), 131072),
                 "maxTokens": safe_int(snapshot.get("MaxOutputTokens"), 32768), "vision": ready and engine_data.get("vision") is True}
 
@@ -2647,6 +2774,8 @@ class StrataManager:
         except Exception: return ""
 
     def update_resource(self, mode: str, custom: dict[str, Any] | None = None) -> dict[str, Any]:
+        if self.optimization.status().get("running"):
+            raise ValueError("Wait for the CPU comparison to complete or cancel it first")
         # When a different profile is selected while a server is running, apply
         # the resource change to the process that is actually running.
         running = bool(self.proc and self.proc.poll() is None and self.server_data)
@@ -2665,6 +2794,7 @@ class StrataManager:
             p["CustomVramReserve"] = safe_int(custom.get("vramReserve"), 20, 0, 90)
         else:
             raise ValueError("Unknown resource preset")
+        p.pop("LastQualification", None)
         self._save_state()
         resource = self._preset(p)
         if running:
@@ -2678,6 +2808,10 @@ class StrataManager:
                 "CustomVramReserve": p.get("CustomVramReserve"),
             })
             self.server_data["resource"] = resource
+            self.server_data.pop("trialCpuCap", None)
+            if self.server_data.get("runtimeKind") == "magnitude":
+                self._refresh_caps()
+                return {"profile": p, "resource": resource, "server": self.server_status()}
             limits = self._limits_for(self.server_data["profileSnapshot"])
             cap = limits["cpuCap"]
             if self.job.handle:
@@ -2687,12 +2821,15 @@ class StrataManager:
             self.server_data["jobMessage"] = self.job.message if cap is not None else "No CPU limit at this setting"
             # RAM and VRAM reserves are read by the engine at start: `limits` keeps the launched values so the report can say so.
             self.server_data["limits"].update(cpuCap=cap, gpuPercent=limits["gpuPercent"])
-            self._apply_gpu_limit(p, self.server_data)
+            if self.server_data.get("runtimeKind") != "magnitude":
+                self._apply_gpu_limit(p, self.server_data)
             self._refresh_caps()
         return {"profile": p, "resource": resource, "server": self.server_status()}
 
     def pause_resume(self) -> dict[str, Any]:
         if not self.proc or self.proc.poll() is not None or not self.server_data: raise ValueError("No running server")
+        if self.server_data.get("runtimeKind") == "magnitude":
+            raise ValueError("Magnitude manages its own process tree. Stop the engine to release its resources.")
         pause = not self.server_data.get("paused")
         ok, msg = suspend_process(self.proc, pause)
         if not ok: raise RuntimeError(msg)
@@ -3056,6 +3193,8 @@ class StrataManager:
         fmt = str(variant.get("format", "")).lower()
         runtimes = self.runtime_summaries()
         runtime_kind = "strata-q4-lite" if fmt == "strata" else "basalt" if fmt == "basalt" else ""
+        if fmt == "strata" and any(is_nemochonk(name) for name in variant.get("files", [])):
+            runtime_kind = "strata-nemochonk"
         matching = [r for r in runtimes if runtime_kind and r.get("kind") == runtime_kind]
         ready = any(r.get("launchReady") for r in matching)
         installed = bool(matching)
@@ -3064,8 +3203,8 @@ class StrataManager:
             status = "Ready" if ready else "Runtime missing or requires setup"
             explanation = f"{runtime_kind} can directly load this pack format. " + ("A compatible registered runtime is ready." if ready else "Register or prepare a matching runtime before launch.")
         elif fmt == "gguf":
-            support, status = "No matching adapter", "Indexed only"
-            explanation = "This is a GGUF weight variant. The current installed adapters do not expose a generic GGUF loader; it is not launchable through Q4-Lite or Basalt as a main model."
+            support, status = "Magnitude inspection", "Inspect after download"
+            explanation = "Magnitude supports specific GGUF architectures. The file must be inspected locally before it can be matched to a runtime; Q4-Lite and Basalt do not load a GGUF as a main model."
         else:
             support, status = "Checkpoint / conversion required", "Not directly launchable"
             explanation = "Safetensors and other raw checkpoints are discoverable, but need a compatible runtime/import adapter or conversion before launch."
@@ -3305,7 +3444,7 @@ class StrataManager:
 
     def active_transfers(self) -> bool:
         """True while any download, runtime install or dependency setup is still working."""
-        if self.downloads.any_running():
+        if self.downloads.any_running() or self.conversations.any_running() or self.performance_lab.is_running() or self.optimization.status().get("running"):
             return True
         with self.runtime_update_lock:
             if any(j.get("status") in {"queued", "running"} for j in self.runtime_update_jobs.values()):
@@ -3376,8 +3515,14 @@ class StrataManager:
 
     def _register_downloaded_pack(self, job: dict[str, Any], base: pathlib.Path) -> None:
         """Index a completed package and create a profile only for directly loadable packs."""
+        curated = self.catalog.completed_profile(job, base)
+        if curated:
+            saved = self.save_profile(curated)
+            job["createdProfile"] = {"id": saved["Id"], "name": saved["Name"], "runtimeKind": saved["RuntimeKind"], "model": saved["Model"]}
+            return
         records = job.get("files", [])
-        main = next((x for x in records if x.get("role") == "main" and pathlib.Path(x.get("path", "")).suffix.lower() in {".strata", ".basalt"}), None)
+        main = next((x for x in records if x.get("role") == "main" and runtime_for_model(x.get("path", ""))
+                     and not re.search(r"(?i)(mtp|vision|loop)", pathlib.Path(x.get("path", "")).name)), None)
         if not main:
             return
         model_path = pathlib.Path(main["path"]).resolve()
@@ -3438,9 +3583,11 @@ class StrataManager:
             return "cuda12", f"Could not read NVIDIA driver version ({exc}); selecting CUDA 12"
 
     def _recommended_runtime_asset(self, project: str, assets: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, str]:
-        if project == "strata":
+        if project in {"strata", "strata-nemochonk"}:
             preference, reason = self._strata_cuda_preference()
-            candidates = [a for a in assets if "windows-x86_64" in str(a.get("name", "")).lower()
+            prefix = "strata-q4-lite-" if project == "strata" else "strata-nemochonk-"
+            candidates = [a for a in assets if str(a.get("name", "")).lower().startswith(prefix)
+                          and "windows-x86_64" in str(a.get("name", "")).lower()
                           and str(a.get("name", "")).lower().endswith(".tar.gz")
                           and "cuda-" in str(a.get("name", "")).lower()]
             selected = next((a for a in candidates if preference in str(a.get("name", "")).lower()), None)
@@ -3448,11 +3595,14 @@ class StrataManager:
                 selected = next((a for a in candidates if "cuda12" in str(a.get("name", "")).lower()), candidates[0])
                 reason += "; preferred CUDA variant was unavailable, using the available Windows build"
             if not selected:
-                reason = "No supported Windows x86-64 Strata Q4-Lite CUDA archive was found in the latest release"
+                reason = f"No Windows x86-64 {prefix.rstrip('-')} CUDA archive was found in this release"
         elif project == "basalt":
             selected = next((a for a in assets if "windows-x64" in str(a.get("name", "")).lower()
                              and str(a.get("name", "")).lower().endswith(".zip")), None)
             reason = "Selected the official Windows x64 Basalt release archive" if selected else "No official Windows x64 Basalt archive was found in the latest release"
+        elif project == "magnitude":
+            selected = next((a for a in assets if a.get("name") == "magnitude-cli-only-windows-x64-msvc.tar.gz"), None)
+            reason = "Official Magnitude Windows x64 CLI-only archive" if selected else "No Windows x64 CLI-only archive found"
         else:
             raise ValueError("Unknown runtime project")
         if selected:
@@ -3497,7 +3647,7 @@ class StrataManager:
             raise ValueError(f"Could not reach GitHub to check the official release: {exc.reason}") from exc
 
     def github_updates(self, force: bool = False) -> dict[str, Any]:
-        projects = {"strata": "Niko1221/Strata", "basalt": "jesdga95/basalt"}
+        projects = {"strata": "Niko1221/Strata", "strata-nemochonk": "Niko1221/Strata", "basalt": "jesdga95/basalt", "magnitude": "magnitudedev/magnitude"}
         result: dict[str, Any] = {}
         managed_root = self.root / "managed-runtimes"
         # Only an explicit "Check" re-probes every engine (3 subprocesses each); a plain read must not.
@@ -3509,7 +3659,13 @@ class StrataManager:
                 if cached and not force and time.monotonic() - cached[0] < self._release_cache_ttl:
                     data = cached[1]
                 else:
-                    data = self._github_json("https://api.github.com/repos/" + repo + "/releases/latest")
+                    release_url = "https://api.github.com/repos/" + repo + "/releases/"
+                    if key == "magnitude":
+                        data = self._github_json(release_url + "tags/" + urllib.parse.quote("@magnitudedev/cli@0.3.44", safe=""))
+                    else:
+                        data = self._github_json(release_url + "latest")
+                    if key == "strata" and not any(str(a.get("name", "")).startswith("strata-q4-lite-") for a in data.get("assets", [])):
+                        data = self._github_json(release_url + "tags/v0.2.34")
                     self._release_cache[key] = (time.monotonic(), data)
                 assets = []
                 for a in data.get("assets", []):
@@ -3517,27 +3673,33 @@ class StrataManager:
                                    "url": a.get("browser_download_url"), "contentType": a.get("content_type"),
                                    "digest": a.get("digest") or ""})
                 recommended, reason = self._recommended_runtime_asset(key, assets)
-                companion = self._strata_control_asset(assets) if key == "strata" else None
-                kind = "strata-q4-lite" if key == "strata" else "basalt"
+                kind = "strata-q4-lite" if key == "strata" else key
+                companion = self._strata_control_asset(assets) if kind in STRATA_KINDS else None
                 installed = []
                 for runtime in self.state.get("runtimes", []):
                     runtime_path = pathlib.Path(runtime.get("path", ""))
                     if runtime.get("kind") == kind and runtime_path.is_file():
                         installed.append({"version": runtime.get("version", "Unknown"), "path": str(runtime_path),
-                                          "serverReady": kind != "strata-q4-lite" or StrataServer.find_control(str(runtime_path)) is not None,
+                                          "serverReady": kind not in STRATA_KINDS or StrataServer.find_control(str(runtime_path)) is not None,
                                           "managed": self._is_managed_runtime_path(str(runtime_path)),
                                           "active": runtime.get("id") == self.state.get("activeRuntimeId"),
                                           "ready": bool(runtime.get("ready")), "status": runtime.get("status", "Detected")})
                 version_dir = managed_root / key / re.sub(r"[^A-Za-z0-9._-]+", "-", str(data.get("tag_name") or "latest")).strip(".-_")
-                managed_exes = find_executables(version_dir, "strata-q4-lite.exe" if key == "strata" else "basalt.exe")
+                if key == "magnitude":
+                    version_match = re.search(r"(\d+\.\d+\.\d+)$", str(data.get("tag_name") or ""))
+                    if version_match:
+                        version_dir = managed_root / key / "cli" / version_match.group(1)
+                managed_exes = find_executables(version_dir, kind + ".exe")
                 # A managed Strata engine counts as installed only with its server component beside it.
-                already_installed = bool(managed_exes) and (key != "strata" or any(StrataServer.find_control(str(x)) for x in managed_exes))
+                already_installed = bool(managed_exes) and (kind not in STRATA_KINDS or any(StrataServer.find_control(str(x)) for x in managed_exes))
                 # Strata tags its repo (v0.2.29) differently from the engine it ships
                 # (strata-q4-lite-0.1.77-...), so accept either version as "latest".
                 latest_versions = {re.sub(r"^[vV]", "", str(data.get("tag_name") or ""))}
                 asset_version = re.search(r"(\d+\.\d+\.\d+)", str((recommended or {}).get("name", "")))
                 if asset_version:
                     latest_versions.add(asset_version.group(1))
+                if key == "magnitude" and version_match:
+                    latest_versions.add(version_match.group(1))
                 latest_versions.discard("")
                 up_to_date = any(re.sub(r"^[vV]", "", str(i.get("version", ""))) in latest_versions and i.get("ready") and i.get("serverReady") for i in installed)
                 # A managed engine without its server component still needs the install step.
@@ -3547,7 +3709,7 @@ class StrataManager:
                                "body": (data.get("body") or "")[:12000], "assets": assets,
                                "recommendedAsset": recommended, "selectionReason": reason,
                                "installed": installed, "alreadyInstalled": already_installed,
-                               "canAutoInstall": bool(recommended and self._has_publisher_digest(recommended, assets) and (key != "strata" or (companion and self._has_publisher_digest(companion, assets)))),
+                               "canAutoInstall": bool(recommended and self._has_publisher_digest(recommended, assets) and (kind not in STRATA_KINDS or (companion and self._has_publisher_digest(companion, assets)))),
                                "companionAsset": companion,
                                "installRoot": str(managed_root / key), "ok": True}
             except Exception as exc:
@@ -3567,7 +3729,7 @@ class StrataManager:
         """Install every runtime that is missing or outdated. No file selection is involved."""
         catalogue = self.github_updates()
         started, skipped = [], []
-        for project in ("strata", "basalt"):
+        for project in ("strata", "strata-nemochonk", "basalt", "magnitude"):
             info = catalogue.get(project, {})
             if not info.get("ok"):
                 skipped.append({"project": project, "reason": info.get("error", "Release check failed")})
@@ -3584,8 +3746,8 @@ class StrataManager:
 
     def start_runtime_update(self, project: str) -> dict[str, Any]:
         project = str(project or "").lower()
-        if project not in {"strata", "basalt"}:
-            raise ValueError("Choose Strata Q4-Lite or Basalt")
+        if project not in {"strata", "strata-nemochonk", "basalt", "magnitude"}:
+            raise ValueError("Choose a supported runtime project")
         with self.runtime_update_lock:
             existing = next((j for j in self.runtime_update_jobs.values()
                              if j.get("project") == project and j.get("status") in {"queued", "running"}), None)
@@ -3622,7 +3784,7 @@ class StrataManager:
         if not job:
             return
         project = job["project"]
-        kind = "strata-q4-lite" if project == "strata" else "basalt"
+        kind = "strata-q4-lite" if project == "strata" else project
         old_active = self.runtime_by_id(self.state.get("activeRuntimeId"))
         old_active_id = old_active.get("id") if old_active and old_active.get("kind") == kind else ""
         def progress(update: dict[str, Any]) -> None:
@@ -3656,7 +3818,7 @@ class StrataManager:
             result = install_runtime_release(project, release, asset, managed_root, progress)
             companion = release.get("companionAsset")
             control_dir = pathlib.Path(result["root"]) / "control"
-            if project == "strata" and companion and not StrataServer.find_control(result["path"]):
+            if kind in STRATA_KINDS and companion and not StrataServer.find_control(result["path"]):
                 with self.runtime_update_lock:
                     job.update({"asset": f"{job.get('asset')} + {companion.get('name')}", "bytes": 0,
                                 "totalBytes": int(companion.get("size") or 0), "percent": 0.0, "_rateBytes": 0})
@@ -3743,9 +3905,28 @@ class StrataManager:
                 "kv": profile.get("Kv"), "mtp": bool(profile.get("Mtp")),
                 "spec": profile.get("Spec"), "vision": bool(profile.get("Vision")),
                 "loop": bool(profile.get("Loop")), "resourceMode": profile.get("ResourceMode", "balanced"),
+                "trialCpuCap": (self.server_data or {}).get("trialCpuCap"),
             },
         }
         return self.performance_lab.start(status["baseUrl"], status["modelId"], context, options)
+
+    def optimization_target(self) -> dict[str, Any]:
+        data = self.server_data or {}
+        if not self.proc or self.proc.poll() is not None or not data.get("ready") or not self.job.handle or data.get("runtimeKind") == "magnitude":
+            return {}
+        return {"generation": data.get("startEpoch"), "cpuCap": data.get("limits", {}).get("cpuCap"),
+                "model": data.get("profileName"), "runtimeKind": data.get("runtimeKind")}
+
+    def apply_trial_cpu(self, generation: float, cap: int) -> None:
+        with self.lock:
+            if self.optimization_target().get("generation") != generation:
+                raise ValueError("The active engine changed during the comparison")
+            message = self.job.update(cap)
+            if not message.startswith("CPU hard cap"):
+                raise RuntimeError(message)
+            self.server_data["jobMessage"] = message
+            self.server_data["trialCpuCap"] = cap
+            self._refresh_caps()
 
     def app_state(self) -> dict[str, Any]:
         with self.lock:
@@ -3850,6 +4031,29 @@ class StrataManager:
         if not status.get("running") or not status.get("ready"):
             raise ValueError("Server is not API-ready")
         return self.test_api(status["baseUrl"], status.get("modelId"), chat=True)
+
+    def qualify_profile(self) -> dict[str, Any]:
+        """Record a real API smoke check for the exact currently running profile and runtime."""
+        status = self.server_status()
+        if not status.get("ready") or not status.get("running"):
+            raise ValueError("Start the exact model profile before validating it")
+        generation = (self.server_data or {}).get("startEpoch")
+        start = time.monotonic()
+        result = self.test_api(status["baseUrl"], status.get("modelId"), chat=True)
+        with self.lock:
+            if generation != (self.server_data or {}).get("startEpoch"):
+                raise ValueError("The engine changed during validation; retry the intended profile")
+            profile = self.profile(status.get("profileId"))
+            data = self.server_data or {}
+            evidence = {"ok": bool(result.get("ok") and result.get("chatOk")), "time": now_stamp(),
+                        "runtimeVersion": data.get("runtimeVersion"), "runtimeId": data.get("runtimeId"), "runtimeKind": status.get("runtimeKind"),
+                        "modelId": status.get("modelId"), "context": (self.server_data or {}).get("profileSnapshot", {}).get("Context"),
+                        "durationSeconds": round(time.monotonic() - start, 2), "message": result.get("message"),
+                        "kind": "local API smoke check", "fingerprint": profile_fingerprint((self.server_data or {}).get("profileSnapshot", {}))}
+            if profile and profile_fingerprint(profile) == evidence["fingerprint"]:
+                profile["LastQualification"] = evidence
+                self._save_state()
+        return evidence
 
     def restore_backup(self, backup_path: str) -> dict[str, Any]:
         b = pathlib.Path(backup_path).resolve()

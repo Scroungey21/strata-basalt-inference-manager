@@ -156,9 +156,48 @@ def mtp_settings(profile: dict[str, Any]) -> dict[str, Any]:
     return settings
 
 
+def nemochonk_tokenizer(model_path: str, control: dict[str, Any], cache_root: pathlib.Path) -> str:
+    """Convert the pack's original Tekken tokenizer in a manager-owned directory."""
+    raw = pathlib.Path(model_path).resolve().parent / "tokenizer"
+    files = [raw / name for name in ("tokenizer.json", "chat_template.jinja")]
+    if not all(path.is_file() for path in files):
+        raise ValueError("Mistral 5 Nano requires tokenizer/tokenizer.json and chat_template.jinja from the same pack")
+    key = "nemo-" + hashlib.sha256(b"\0".join(path.read_bytes() for path in files)).hexdigest()[:24]
+    target = cache_root / key
+    expected = ("vocab.json", "merges.txt", "token_type.json", "tokenizer.json", "chat_template.jinja")
+    if all((target / name).is_file() for name in expected):
+        return str(target)
+    cache_root.mkdir(parents=True, exist_ok=True)
+    work = pathlib.Path(tempfile.mkdtemp(prefix=key + ".", dir=cache_root))
+    try:
+        script = "import sys; sys.path.insert(0,sys.argv[1]); import nemochonk_tokenizer as t; t.convert_files(sys.argv[2],sys.argv[3],sys.argv[4])"
+        result = subprocess.run([control["python"], "-c", script, control["tools"], *map(str, files), str(work)],
+                                capture_output=True, text=True, timeout=TOKENIZER_TIMEOUT_SECONDS, env=child_environment(),
+                                cwd=control["root"], creationflags=CREATE_NO_WINDOW, stdin=subprocess.DEVNULL)
+        if result.returncode or not all((work / name).is_file() for name in expected):
+            raise RuntimeError("NemoChonk tokenizer conversion failed: " + (result.stderr or result.stdout)[-600:])
+        if target.exists():
+            shutil.rmtree(target)
+        os.replace(work, target)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return str(target)
+
+
+def nemochonk_configuration(profile: dict[str, Any], context: int, control: dict[str, Any], cache_root: pathlib.Path, preview: bool = False) -> dict[str, Any]:
+    """NemoChonk's separate protocol and tokenizer; Qwen flags have no meaning here."""
+    config = {"arch": "nemochonk", "args": ["--model", str(profile["Model"]), "--ctx", str(context)],
+              "tokenizer": "(prepared on launch)" if preview else nemochonk_tokenizer(str(profile["Model"]), control, cache_root)}
+    for field, key in (("Mtp", "nemochonk_dmtp5"), ("Vision", "nemochonk_vision")):
+        path = str(profile.get(field) or "")
+        if path and pathlib.Path(path).is_file() and (field != "Mtp" or profile.get("UseMtp", False)):
+            config[key] = str(pathlib.Path(path).resolve())
+    return config
+
+
 def build_command(engine_path: str, profile: dict[str, Any], port: int, context: int,
                   config_dir: pathlib.Path, tokenizer_cache: pathlib.Path, log_path: pathlib.Path,
-                  vram_reserve_mib: int = 0, api_monitor: bool = False) -> dict[str, Any]:
+                  vram_reserve_mib: int = 0, api_monitor: bool = False, preview: bool = False) -> dict[str, Any]:
     """Everything needed to start the server: executable, arguments, cwd, environment and file paths.
 
     `api_monitor` turns on the server's request monitor (prompts and answers kept in memory, last 100) that the
@@ -169,19 +208,25 @@ def build_command(engine_path: str, profile: dict[str, Any], port: int, context:
     raw_id = str(profile.get("Id") or "profile")
     # The hash keeps ids that differ only in characters the readable part drops ("a b" and "a/b") from sharing files.
     profile_id = re.sub(r"[^A-Za-z0-9_-]+", "-", raw_id) + "-" + hashlib.sha256(raw_id.encode("utf-8")).hexdigest()[:8]
-    config = {"exe": str(pathlib.Path(engine_path).resolve()), "args": engine_arguments(profile, context), "cwd": control["root"],
-              "tokenizer": prepare_tokenizer(str(profile["Model"]), control, tokenizer_cache),
-              "model_name": str(profile.get("Name") or pathlib.Path(str(profile["Model"])).stem), "log": str(log_path),
-              "arch": "qwen4exp_q4_lite", **mtp_settings(profile)}
+    nemo = profile.get("RuntimeKind") == "strata-nemochonk"
+    family = (nemochonk_configuration(profile, context, control, tokenizer_cache, preview) if nemo else
+              {"args": engine_arguments(profile, context), "tokenizer": "(prepared on launch)" if preview else prepare_tokenizer(str(profile["Model"]), control, tokenizer_cache),
+               "arch": "qwen4exp_q4_lite", **mtp_settings(profile)})
+    config = {"exe": str(pathlib.Path(engine_path).resolve()), "cwd": control["root"],
+              "model_name": str(profile.get("Name") or pathlib.Path(str(profile["Model"])).stem), "log": str(log_path), **family}
     if vram_reserve_mib > 0:
-        config["args"] += ["--vram-reserve-mib", str(vram_reserve_mib)]
+        if nemo:
+            config["vram_reserve_mib"] = vram_reserve_mib
+        else:
+            config["args"] += ["--vram-reserve-mib", str(vram_reserve_mib)]
     if api_monitor:
         config["api_monitor"] = True
-    config_dir.mkdir(parents=True, exist_ok=True)
     config_path = config_dir / f"strata-{profile_id}.json"
     ready_file = config_dir / f"strata-{profile_id}.ready.json"
-    ready_file.unlink(missing_ok=True)
-    config_path.write_text(json.dumps(config, indent=1), encoding="utf-8")
+    if not preview:
+        config_dir.mkdir(parents=True, exist_ok=True)
+        ready_file.unlink(missing_ok=True)
+        config_path.write_text(json.dumps(config, indent=1), encoding="utf-8")
     args = [control["server"], "--engine", "strata", "--config", str(config_path), "--host", "127.0.0.1",
             "--port", str(port), "--no-api-key", "--ready-file", str(ready_file)]
     return {"executable": control["python"], "args": args, "cwd": control["root"], "env": child_environment(),

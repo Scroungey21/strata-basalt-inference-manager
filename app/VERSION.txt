@@ -1,1 +1,1 @@
-Local Inference Manager Version: 0.0.20 Build: 2026-12-14
+Local Inference Manager Version: 0.0.30 Build: 2026-12-20

@@ -17,8 +17,10 @@ from __future__ import annotations
 
 # ===== 1. SETUP: imports, settings, connections, tools =====
 import hashlib
+import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import threading
@@ -48,12 +50,51 @@ def requirements_installed(root: pathlib.Path, requirements: pathlib.Path) -> bo
         return False
 
 
+def dependency_manifest(root: pathlib.Path, runtime: dict[str, Any]) -> tuple[str, pathlib.Path, str]:
+    """Resolve the release dependency source and its content hash."""
+    requirements = pathlib.Path(runtime.get("requirements") or root / "requirements.txt")
+    if requirements.name == "requirements.txt" and requirements.is_file():
+        return "requirements", requirements, hashlib.sha256(requirements.read_bytes()).hexdigest()
+    project = root / "pyproject.toml"
+    lock = root / "uv.lock"
+    if not project.is_file() or not lock.is_file():
+        raise ValueError("Basalt dependency files are missing: expected requirements.txt or pyproject.toml with uv.lock.")
+    digest = hashlib.sha256(project.read_bytes() + b"\0" + lock.read_bytes()).hexdigest()
+    return "uv", project, digest
+
+
+def pinned_dependencies(project: pathlib.Path, venv_python: pathlib.Path | None = None) -> list[str]:
+    """Read exact direct dependency pins from the upstream project metadata."""
+    try:
+        import tomllib
+        dependencies = tomllib.loads(project.read_text(encoding="utf-8")).get("project", {}).get("dependencies", [])
+    except ModuleNotFoundError:
+        # The manager supports Python 3.10. Basalt's own Python 3.12+
+        # environment already includes the standard-library TOML parser.
+        if venv_python is None:
+            raise ValueError("Basalt's Python environment is required to read pyproject.toml") from None
+        reader = "import json,pathlib,sys,tomllib; print(json.dumps(tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')).get('project',{}).get('dependencies',[])))"
+        result = subprocess.run([str(venv_python), "-c", reader, str(project)], check=True, capture_output=True,
+                                text=True, encoding="utf-8", timeout=30, stdin=subprocess.DEVNULL, creationflags=CREATE_NO_WINDOW)
+        dependencies = json.loads(result.stdout)
+    if not isinstance(dependencies, list) or not dependencies:
+        raise ValueError("Basalt pyproject.toml has no project.dependencies list")
+    for dependency in dependencies:
+        if not isinstance(dependency, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+==[A-Za-z0-9_.+!-]+", dependency):
+            raise ValueError(f"Basalt dependency is not exactly pinned: {dependency}")
+    return dependencies
+
+
 def is_prepared(runtime: dict[str, Any]) -> bool:
     """True when the venv, the current requirements and both CUDA 13 DLLs are all present."""
     root = release_root(runtime)
-    requirements = pathlib.Path(runtime.get("requirements") or root / "requirements.txt")
+    try:
+        _, requirements, digest = dependency_manifest(root, runtime)
+    except (OSError, ValueError):
+        return False
     return ((root / ".venv" / "Scripts" / "python.exe").is_file()
-            and requirements_installed(root, requirements)
+            and (root / ".venv" / REQUIREMENTS_MARKER).is_file()
+            and (root / ".venv" / REQUIREMENTS_MARKER).read_text(encoding="utf-8").strip() == digest
             and find_cuda13_libraries(root)["available"])
 
 
@@ -207,9 +248,7 @@ class BasaltSetup:
 
         try:
             root = release_root(runtime)
-            requirements = pathlib.Path(runtime.get("requirements") or root / "requirements.txt")
-            if not requirements.is_file():
-                raise ValueError("requirements.txt is missing beside the server files; re-extract the complete Basalt archive.")
+            manifest_kind, manifest, manifest_hash = dependency_manifest(root, runtime)
             python = self._python(runtime, log)
             env_root = root / ".venv"
             venv_python = env_root / "Scripts" / "python.exe"
@@ -218,12 +257,15 @@ class BasaltSetup:
             if not venv_python.is_file():
                 raise RuntimeError("The venv was created but Scripts/python.exe is missing")
             pip = [str(venv_python), "-m", "pip", "install", "--disable-pip-version-check", "--progress-bar", "off"]
-            if requirements_installed(root, requirements):
+            marker = env_root / REQUIREMENTS_MARKER
+            if marker.is_file() and marker.read_text(encoding="utf-8").strip() == manifest_hash:
                 log("Requirements for this release are already installed; skipping.")
             else:
                 step([*pip, "--upgrade", "pip"], "Updating pip", 25)
-                step([*pip, "-r", str(requirements)], "Installing Basalt requirements", 55)
-                (env_root / REQUIREMENTS_MARKER).write_text(hashlib.sha256(requirements.read_bytes()).hexdigest(), encoding="utf-8")
+                install_args = (["-r", str(manifest)] if manifest_kind == "requirements"
+                                else pinned_dependencies(manifest, venv_python))
+                step([*pip, *install_args], "Installing Basalt requirements", 55)
+                marker.write_text(manifest_hash, encoding="utf-8")
             if not find_cuda13_libraries(root)["available"]:
                 step([*pip, "--upgrade", *CUDA_PACKAGES], "Downloading CUDA 13 runtime libraries (cudart, cublas)", 80)
             cuda = find_cuda13_libraries(root)

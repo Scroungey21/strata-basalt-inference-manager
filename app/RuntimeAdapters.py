@@ -15,10 +15,14 @@ import os
 import pathlib
 import re
 import shutil
+import struct
 import subprocess
 from typing import Any, NamedTuple
 
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+STRATA_KINDS = {"strata-q4-lite", "strata-nemochonk"}
+RUNTIME_NAMES = {"strata-q4-lite": "Strata Q4-Lite", "strata-nemochonk": "Strata NemoChonk", "basalt": "Basalt", "magnitude": "Magnitude"}
+MAGNITUDE_ARCHITECTURES = {"qwen35", "qwen35moe", "qwen4exp", "gemma4", "nemochonk", "mistral5", "nemotron_h_moe"}
 
 if os.name == "nt":
     # Probing an engine whose DLLs are missing (for example cublas64_13.dll) would
@@ -33,6 +37,72 @@ if os.name == "nt":
 
 _PYTHON_PROBE = "import sys; print(sys.executable); print(sys.version.split()[0])"
 # ===== 2. FUNCTIONS: reusable pieces, called by this file or others =====
+
+def is_nemochonk(path: str | pathlib.Path) -> bool:
+    return bool(re.search(r"nemo[-_ ]?chonk|mistral[-_ ]?5[-_ ]?nano", pathlib.Path(path).name, re.IGNORECASE))
+
+
+def runtime_for_model(path: str | pathlib.Path, requested: str = "") -> str:
+    """Separate native Strata families; generic GGUF still requires an explicit adapter."""
+    model = pathlib.Path(path)
+    if model.suffix.lower() == ".strata":
+        return "strata-nemochonk" if is_nemochonk(model) else "strata-q4-lite"
+    if model.suffix.lower() == ".basalt":
+        return "basalt"
+    if model.suffix.lower() == ".gguf" and (requested == "magnitude" or gguf_architecture(model) in MAGNITUDE_ARCHITECTURES):
+        return "magnitude"
+    return ""
+
+
+def gguf_architecture(path: pathlib.Path) -> str:
+    """Read the architecture metadata only, never weights or remote code. Unrecognized files remain indexed."""
+    max_header = 64 * 1024 * 1024
+    widths = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}
+    try:
+        with path.open("rb") as stream:
+            if stream.read(4) != b"GGUF" or struct.unpack("<I", stream.read(4))[0] not in {2, 3}:
+                return ""
+            _, count = struct.unpack("<QQ", stream.read(16))
+            def length() -> int:
+                return struct.unpack("<Q", stream.read(8))[0]
+            def string() -> str:
+                size = length()
+                if size > max_header or stream.tell() + size > max_header:
+                    raise ValueError("GGUF metadata exceeds inspection limit")
+                return stream.read(size).decode("utf-8")
+            def skip(kind: int, number: int = 1) -> None:
+                if kind in widths:
+                    stream.seek(number * widths[kind], 1)
+                elif kind == 8 and number <= 500000:
+                    for _ in range(number):
+                        stream.seek(length(), 1)
+                        if stream.tell() > max_header:
+                            raise ValueError("GGUF metadata exceeds inspection limit")
+                else:
+                    raise ValueError("Unrecognized GGUF metadata type")
+            for _ in range(min(count, 100000)):
+                if stream.tell() >= max_header:
+                    break
+                name = string()
+                kind = struct.unpack("<I", stream.read(4))[0]
+                if name == "general.architecture" and kind == 8:
+                    return string()
+                if kind == 9:
+                    child = struct.unpack("<I", stream.read(4))[0]
+                    skip(child, length())
+                else:
+                    skip(kind)
+    except (OSError, ValueError, UnicodeError, struct.error, OverflowError):
+        pass
+    return ""
+
+
+def version_satisfies(version: str, minimum: str) -> bool:
+    if not minimum:
+        return True
+    actual = re.search(r"(\d+)\.(\d+)\.(\d+)", str(version))
+    required = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", str(minimum))
+    return bool(actual and required and tuple(map(int, actual.groups())) >= tuple(map(int, required.groups())))
 
 class ProbeResult(NamedTuple):
     returncode: int
@@ -82,7 +152,7 @@ def _verify_python312(executable: str, prefix: list[str]) -> dict[str, Any] | No
         return None
     version = lines[-1]
     match = re.match(r"(\d+)\.(\d+)", version)
-    if not match or (int(match.group(1)), int(match.group(2))) < (3, 12):
+    if not match or not (3, 12) <= (int(match.group(1)), int(match.group(2))) <= (3, 14):
         return None
     display = " ".join([executable, *prefix]) + f" ({version})"
     return {"executable": executable, "args": list(prefix), "version": version,
@@ -105,7 +175,7 @@ def find_python312() -> dict[str, Any] | None:
         if alias.is_file():
             launcher = str(alias)
     if launcher:
-        for prefix in (["-3.13"], ["-3.12"], ["-3"]):
+        for prefix in (["-3.13"], ["-3.12"], ["-3.14"], ["-3"]):
             found = _verify_python312(launcher, prefix)
             if found:
                 return found
@@ -210,9 +280,10 @@ def probe_runtime(path: str, kind: str) -> dict[str, Any]:
     if p.suffix.lower() != ".exe" and os.name == "nt":
         raise ValueError("Select a Windows .exe runtime executable")
 
-    if kind == "strata-q4-lite":
+    if kind in {"strata-q4-lite", "strata-nemochonk"}:
         version_result, features_result, help_result = (_run(str(p), [flag]) for flag in ("--version", "--features", "--help"))
         version_text, features_text, help_text = map(_output_text, (version_result, features_result, help_result))
+        family_version = re.search(rf"\b{re.escape(kind)}\s+v?(\d+\.\d+\.\d+)", version_text, re.IGNORECASE)
         flags = sorted(set(re.findall(r"--[a-zA-Z0-9][a-zA-Z0-9-]*", help_text)))
         feature_map = {k.strip(): v.strip() for k, v in re.findall(r"([a-zA-Z][a-zA-Z0-9_-]*)\s*=\s*([^\s,]+)", features_text)}
         # --port is optional. Several Q4-Lite builds expose the OpenAI server on
@@ -227,11 +298,15 @@ def probe_runtime(path: str, kind: str) -> dict[str, Any]:
         has_serve = "--serve" in flags or feature_map.get("serve") == "1"
         has_model = "--model" in flags
         messages = []
-        if not has_serve: messages.append("--serve was not parsed from --help; the Q4-Lite adapter will still try the documented server command.")
-        if not has_model: messages.append("--model was not parsed from --help; the Q4-Lite adapter will still pass the selected .strata file.")
+        if kind == "strata-nemochonk":
+            if not family_version:
+                messages.append("NemoChonk version could not be verified; the Control adapter will validate the model on launch.")
+        else:
+            if not has_serve: messages.append("--serve was not parsed from --help; the Q4-Lite adapter will still try the documented server command.")
+            if not has_model: messages.append("--model was not parsed from --help; the Q4-Lite adapter will still pass the selected .strata file.")
         if probe_failed: messages.append("CLI help/version probing was inconclusive; executable exists and launch will perform a live API readiness check.")
         return {
-            "kind": kind, "path": str(p), "root": str(p.parent), "version": _version(version_text),
+            "kind": kind, "path": str(p), "root": str(p.parent), "version": family_version.group(1) if family_version else _version(version_text),
             "features": feature_map, "flags": flags, "ready": True, "available": True,
             "compatible": True, "probeValidated": bool(has_serve and has_model),
             "portSupported": "--port" in flags, "serveSupported": has_serve, "modelSupported": has_model,
@@ -259,6 +334,8 @@ def probe_runtime(path: str, kind: str) -> dict[str, Any]:
         version_tuple = tuple(int(x) for x in version_match.groups()) if version_match else None
         serve_dir = root / "serve"
         requirements = root / "requirements.txt"
+        if not requirements.is_file() and (root / "uv.lock").is_file():
+            requirements = root / "pyproject.toml"
         python = find_python312()
         serve_result = _run(str(p), ["serve", "--help"], timeout=18, env=probe_env)
         serve_help = _output_text(serve_result)
@@ -270,7 +347,7 @@ def probe_runtime(path: str, kind: str) -> dict[str, Any]:
         details: list[str] = []
         warnings: list[str] = []
         if not root_has_support:
-            details.append("The complete Basalt release tree is required: bin/basalt.exe, serve/, and requirements.txt must be from the same release archive.")
+            details.append("The complete Basalt release tree is required: bin/basalt.exe, serve/, and its dependency manifest must be from the same release archive.")
         if not python:
             warnings.append("Python 3.12+ is missing. The manager will attempt to install it automatically and create an isolated .venv on launch.")
         if not serve_supported:
@@ -297,6 +374,7 @@ def probe_runtime(path: str, kind: str) -> dict[str, Any]:
                 "multiModelRouter": bool(version_tuple and version_tuple >= (0, 7, 0)),
                 "gpuShare": bool(version_tuple and version_tuple >= (0, 7, 0)),
                 "poolMode": bool(version_tuple and version_tuple >= (0, 7, 0)),
+                "mistral5": bool(version_tuple and version_tuple >= (0, 9, 0)),
             },
             "flags": [], "ready": ready,
             "python": python, "pythonReady": bool(python), "python312": [python["display"]] if python else [],
@@ -306,6 +384,16 @@ def probe_runtime(path: str, kind: str) -> dict[str, Any]:
             "probeText": serve_help[:12000], "status": "Installed · dependency setup / launch validation pending" if ready else "Incomplete release tree",
             "error": " ".join(details),
         }
+
+    if kind == "magnitude":
+        version = _version(_output_text(_run(str(p), ["--version"])))
+        help_text = _output_text(_run(str(p), ["--help"]))
+        match = re.search(r"(\d+)\.(\d+)\.(\d+)", version)
+        supported = bool(match and tuple(map(int, match.groups())) >= (0, 3, 41) and "serve" in help_text.lower())
+        return {"kind": kind, "path": str(p), "root": str(p.parent), "version": version, "flags": [],
+                "ready": supported, "compatible": supported, "serveSupported": supported, "features": {"openai": supported},
+                "status": "Installed · local model validation pending" if supported else "Unsupported or inconclusive CLI version",
+                "error": "" if supported else "Magnitude v0.3.41+ CLI with the serve command is required", "probeText": help_text[:12000]}
 
     raise ValueError(f"Unsupported runtime adapter: {kind}")
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.0.30, model discovery and engine management
+
+- Introduced a muted matte-glass interface with configurable grain and activity motion, Simple and Advanced navigation, and accessible reduced-motion behavior.
+- Added a pinned, checksummed catalog of 16 suggested packs across Qwen4, Mistral 5 Nano, Qwen3.5 and Gemma 4. Available variants, engine selection, initial context and local test evidence accompany each pack.
+- Added separate Strata NemoChonk support, Basalt 0.10 runtime preparation, and a manager-owned Magnitude CLI adapter for supported GGUF models. Magnitude readiness awaits actual model residency.
+- Added persistent local text conversations and a managed stable API alias, `lim-active`.
+- Added storage calibration, CPU budget comparisons, local profile qualification and a synthetic long-context task check with exact-answer scoring. Full-scale model throughput depends on available hardware and requires a completed live benchmark.
+
 ## v0.0.20, local coding agent
 
 - The Agent page installs managed OMP 19.6.0 on request and connects it to the model running in Serve. It streams chat and tool output and asks for approval before writes and commands.

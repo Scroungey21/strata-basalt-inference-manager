@@ -93,6 +93,11 @@ def _memory_row(key: str, label: str, now_value: float, launched_value: float, u
 
 def caps_rows(now: dict[str, Any], launched: dict[str, Any], kind: str, elevated: bool, job_message: str, gpu_message: str) -> list[dict[str, str]]:
     """One row per limit for the Monitor and Serve pages: what was asked, whether it is in force, and why not."""
+    if kind == "magnitude":
+        return [_row("cpu", "CPU", "Engine managed", "inactive", "Magnitude owns the process tree."),
+                _row("gpu", "GPU power", "Unchanged", "inactive", "Magnitude uses the device's current power configuration."),
+                _row("ram", "RAM placement", "Automatic", "inactive", "Magnitude assesses host RAM and streams eligible weights."),
+                _row("vram", "VRAM placement", "Automatic", "inactive", "Magnitude assesses device memory for the chosen context.")]
     engine = "Basalt" if kind == "basalt" else "Strata"
     ram_now = now["ramReserveMiB"] / 1024 if kind == "basalt" else now["ramKeepGiB"]
     ram_then = launched["ramReserveMiB"] / 1024 if kind == "basalt" else launched["ramKeepGiB"]

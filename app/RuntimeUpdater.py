@@ -36,6 +36,8 @@ WINDOWS_DEVICE_NAMES = {"CON", "PRN", "AUX", "NUL", *(f"COM{n}" for n in range(1
 # Archive format and the file that proves an extracted archive is the right thing.
 PROJECTS = {
     "strata": {"suffix": ".tar.gz", "marker": "strata-q4-lite.exe"},
+    "strata-nemochonk": {"suffix": ".tar.gz", "marker": "strata-nemochonk.exe"},
+    "magnitude": {"suffix": ".tar.gz", "marker": "magnitude.exe"},
     "basalt": {"suffix": ".zip", "marker": "basalt.exe"},
     # Strata's server component: python/python.exe + serve/server.py (see StrataServer.py).
     "strata-control": {"suffix": ".zip", "marker": "server.py"},
@@ -213,7 +215,7 @@ def _control_root(staging: pathlib.Path) -> pathlib.Path:
 
 def _runtime_root(project: str, executable: pathlib.Path, install_dir: pathlib.Path) -> pathlib.Path:
     """The folder that holds the engine: beside strata-q4-lite.exe, or above Basalt's bin/."""
-    if project == "strata":
+    if project in {"strata", "strata-nemochonk"}:
         return executable.parent
     if project == "basalt" and executable.parent.name.lower() == "bin":
         return executable.parent.parent
@@ -229,12 +231,19 @@ def _locate_runtime(project: str, staging: pathlib.Path) -> tuple[pathlib.Path, 
     if project == "basalt":
         selected = sorted(executables, key=lambda p: (p.parent.name.lower() != "bin", len(p.parts)))[0]
         runtime_root = _runtime_root(project, selected, staging)
-        if not (runtime_root / "serve").is_dir() or not (runtime_root / "requirements.txt").is_file():
-            raise ValueError("Basalt archive is incomplete: expected bin/, serve/ and requirements.txt from the same release")
+        dependencies = (runtime_root / "requirements.txt").is_file() or ((runtime_root / "pyproject.toml").is_file() and (runtime_root / "uv.lock").is_file())
+        if not (runtime_root / "serve").is_dir() or not dependencies:
+            raise ValueError("Basalt archive is incomplete: expected bin/, serve/ and the release's dependency manifest")
         return selected, staging
     if project == "strata-control":
         component = _control_root(staging)
         return component / "serve" / "server.py", component
+    if project == "magnitude":
+        selected = executables[0]
+        required = ("magnitude-service.exe", "magnitude-launcher.exe", "desktop-host.node", "update-configuration.json", "update-trust.json")
+        if not all((selected.parent / name).is_file() for name in required):
+            raise ValueError("Magnitude archive is missing its standalone CLI dependencies")
+        return selected, selected.parent
     return executables[0], staging
 
 
@@ -279,6 +288,13 @@ def install_release(project: str, release: dict[str, Any], asset: dict[str, Any]
         raise ValueError("Selected release archive does not match the runtime archive format")
     version_tag = _version_tag(release)
     project_dir = (destination.parent if destination else managed_root / project)
+    if project == "magnitude":
+        # The publisher CLI recognizes a standalone installation by cli/<version>/magnitude.exe.
+        match = re.search(r"(\d+\.\d+\.\d+)$", version_tag)
+        if not match:
+            raise ValueError("Magnitude archive requires an exact release version")
+        version_tag = match.group(1)
+        project_dir = project_dir / "cli"
     final_dir = destination or project_dir / version_tag
     if final_dir.is_dir():
         existing = list(final_dir.rglob(PROJECTS[project]["marker"]))

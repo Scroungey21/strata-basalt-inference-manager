@@ -169,6 +169,8 @@ def input_messages(request: Any) -> list[dict[str, str]]:
 
 def request_detail(kind: str, port: int, request_id: str) -> dict[str, Any] | None:
     """The full record of one request: prompt, answer, reasoning, tool calls. None when the engine does not keep it."""
+    if kind == "magnitude":
+        return None
     path = "/api/monitor" if kind == "basalt" else "/api/requests"
     status, data = fetch_json(port, f"{path}?id={urllib.parse.quote(request_id)}", timeout=4)
     if status != 200 or not isinstance(data, dict):
@@ -282,6 +284,8 @@ def basalt_gpu0(data: dict[str, Any]) -> dict[str, Any] | None:
 
 def poll(kind: str, port: int, log_text: str = "") -> dict[str, Any]:
     """The engine's live state in the common shape. Never raises: an unreachable engine reads as 'starting'."""
+    if kind == "magnitude":
+        return _base(kind)
     try:
         return poll_basalt(port) if kind == "basalt" else poll_strata(port, log_text)
     except (KeyError, TypeError, ValueError, AttributeError):

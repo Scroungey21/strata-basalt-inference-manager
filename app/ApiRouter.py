@@ -57,6 +57,14 @@ class RouterHandler(http.server.BaseHTTPRequestHandler):
     def send_error_json(self, status: int, message: str) -> None:
         self.send_json(status, {"error": {"message": message}})
 
+    def discard_rejected_body(self) -> None:
+        """Read a bounded body before closing so Windows can deliver the HTTP rejection."""
+        header = self.headers.get("Content-Length", "")
+        if self.command == "POST" and not self.headers.get("Expect") and header.isascii() and header.isdigit():
+            size = int(header)
+            if 0 < size <= MAX_BODY_BYTES:
+                self.rfile.read(size)
+
     def enabled_routes(self) -> list[dict[str, Any]]:
         return [r for r in self.server.router.routes_provider() if r.get("enabled", True) and r.get("alias")]
 
@@ -65,6 +73,7 @@ class RouterHandler(http.server.BaseHTTPRequestHandler):
         port = self.server.server_address[1]
         allowed = {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
         if (self.headers.get("Host") or "").lower() not in allowed or self.headers.get("Origin") is not None:
+            self.discard_rejected_body()
             self.send_error_json(403, "The router only answers local programs, not web pages")
             return False
         return True
@@ -96,10 +105,11 @@ class RouterHandler(http.server.BaseHTTPRequestHandler):
 
     def read_json_body(self) -> dict[str, Any] | None:
         """The request's JSON object, or None after the matching error was sent."""
+        header = self.headers.get("Content-Length")
         if self.headers.get_content_type() != "application/json":
+            self.discard_rejected_body()
             self.send_error_json(415, "Send the request as Content-Type: application/json")
             return None
-        header = self.headers.get("Content-Length")
         if header is None:
             self.send_error_json(411, "Content-Length is required")
             return None
@@ -124,8 +134,10 @@ class RouterHandler(http.server.BaseHTTPRequestHandler):
             return
         url = urllib.parse.urlsplit(self.path)
         if has_dot_segment(url.path):
+            self.discard_rejected_body()
             return self.send_error_json(400, "Invalid request path")
         if not url.path.startswith("/v1/") or url.path[len("/v1/"):].strip("/") not in FORWARDED_POST_ENDPOINTS:
+            self.discard_rejected_body()
             return self.send_error_json(404, "Unsupported API endpoint")
         payload = self.read_json_body()
         if payload is None:

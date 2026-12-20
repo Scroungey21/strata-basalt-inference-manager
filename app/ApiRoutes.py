@@ -73,6 +73,10 @@ def _add_route(m: Any, data: dict[str, Any]) -> dict[str, Any]:
 
 def _state_routes(m: Any) -> dict[str, Route]:
     return {
+        "GET /api/hardware/calibration": lambda a: m.calibration.read(),
+        "GET /api/optimization/status": lambda a: m.optimization.status(),
+        "POST /api/optimization/start": lambda d: m.optimization.start(),
+        "POST /api/optimization/cancel": lambda d: m.optimization.cancel(),
         "GET /api/state": lambda a: m.app_state(),
         "GET /api/logs": lambda a: m.live_logs(),
         "GET /api/diagnostics/report": lambda a: m.diagnostic_report(),
@@ -89,6 +93,8 @@ def _state_routes(m: Any) -> dict[str, Route]:
 
 def _hub_routes(m: Any) -> dict[str, Route]:
     return {
+        "GET /api/catalog": lambda a: m.catalog.list(),
+        "GET /api/catalog/plan": lambda a: m.catalog.plan(a.get("id", "")),
         "GET /api/hf/search": lambda a: {"models": m.hf_search(a.get("q", ""), a.get("task", ""), a.get("library", ""), a.get("sort") or "downloads", _bounded(a.get("limit"), 30, 1, 100), a.get("gated", ""))},
         "GET /api/hf/repo": lambda a: m.hf_repo(a.get("id", ""), a.get("revision") or "main"),
         "GET /api/hf/plan": lambda a: m.hf_plan(a.get("repo", ""), a.get("revision") or "main", a.get("variant", ""), a.get("destination", "")),
@@ -103,6 +109,15 @@ def _hub_routes(m: Any) -> dict[str, Route]:
 
 def _library_routes(m: Any, dialogs: Any) -> dict[str, Route]:
     return {
+        "POST /api/hardware/calibrate": lambda d: _hardware_calibrate(m, dialogs),
+        "GET /api/chat/list": lambda a: m.conversations.list(),
+        "GET /api/chat/conversation": lambda a: m.conversations.get(a.get("id", "")),
+        "POST /api/chat/storage": lambda d: _chat_storage(m, dialogs),
+        "POST /api/chat/new": lambda d: m.conversations.create(),
+        "POST /api/chat/send": lambda d: m.conversations.send(_text(d, "id"), _text(d, "text")),
+        "POST /api/chat/regenerate": lambda d: m.conversations.send(_text(d, "id"), "", retry=True),
+        "POST /api/chat/stop": lambda d: m.conversations.cancel(_text(d, "id")),
+        "POST /api/catalog/download": lambda d: _catalog_download(m, d, dialogs),
         "POST /api/library/root/add": lambda d: {"roots": m.add_model_root(_text(d, "path"))},
         "POST /api/library/root/remove": lambda d: {"roots": m.remove_model_root(_text(d, "path"))},
         "POST /api/library/scan": lambda d: m.scan_global_library(),
@@ -116,6 +131,23 @@ def _library_routes(m: Any, dialogs: Any) -> dict[str, Route]:
         "POST /api/profiles/delete": lambda d: m.delete_profile(_text(d, "id")),
         "POST /api/profiles/quickstart": lambda d: m.quickstart_profile(),
     }
+
+
+def _catalog_download(m: Any, data: dict[str, Any], dialogs: Any) -> dict[str, Any]:
+    entry_id = _text(data, "id")
+    m.catalog.entry(entry_id)
+    folder = dialogs.choose_path("folder")
+    return {"job": m.catalog.download(entry_id, folder)} if folder else {"cancelled": True}
+
+
+def _chat_storage(m: Any, dialogs: Any) -> dict[str, Any]:
+    folder = dialogs.choose_path("folder")
+    return m.conversations.choose_root(folder) if folder else m.conversations.list()
+
+
+def _hardware_calibrate(m: Any, dialogs: Any) -> dict[str, Any]:
+    folder = dialogs.choose_path("folder")
+    return m.calibration.measure(folder) if folder else {"cancelled": True}
 
 
 def _runtime_routes(m: Any) -> dict[str, Route]:
@@ -141,6 +173,7 @@ def _server_routes(m: Any) -> dict[str, Route]:
         "POST /api/server/pause": lambda d: {"server": m.pause_resume()},
         "POST /api/server/resource": lambda d: m.update_resource(_text(d, "mode", "balanced"), d.get("custom")),
         "POST /api/server/test": lambda d: m.test_running_api(),
+        "POST /api/catalog/qualify": lambda d: m.qualify_profile(),
     }
 
 
@@ -151,6 +184,7 @@ def _integration_routes(m: Any) -> dict[str, Route]:
         "POST /api/integrations/test-client": lambda d: m.test_client_connection(_text(d, "client")),
         "POST /api/integrations/apply": lambda d: m.apply_integration(_text(d, "client"), d),
         "POST /api/router/start": lambda d: m.router_start(d.get("port")),
+        "POST /api/router/stable": lambda d: m.enable_stable_endpoint(),
         "POST /api/router/stop": lambda d: m.router_stop(),
         "POST /api/router/route/add": lambda d: _add_route(m, d),
         "POST /api/router/route/remove": lambda d: m.router_remove_route(_text(d, "id")),

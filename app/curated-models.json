@@ -1,0 +1,607 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "qwen4-normal",
+      "family": "Qwen4 35B A3B",
+      "label": "Official Qwen4",
+      "variant": "Normal",
+      "engine": "basalt",
+      "minVersion": "0.7.0",
+      "repo": "jesdga/Qwen4-35B-A3B-Basalt",
+      "revision": "e986e975935d96b01f491dd9f9bf4ca9dce112d5",
+      "quant": "NVFP4",
+      "files": [
+        {
+          "name": "Qwen4-35B-A3B-NVFP4.basalt",
+          "size": 34384266513,
+          "sha256": "09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0",
+          "role": "main"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "basalt",
+        "Context": 32768,
+        "ContextMax": 1048576,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false,
+        "BasaltKv": "int8",
+        "BasaltVision": "off",
+        "BasaltRouterEnabled": false,
+        "Spec": 4
+      },
+      "evidence": "Publisher tested",
+      "description": "Official calibrated pack with embedded tokenizer, PLE and drafters.",
+      "source": "https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt"
+    },
+    {
+      "id": "qwen4-uncensored",
+      "family": "Qwen4 35B A3B",
+      "label": "OpenUncensored conversion",
+      "variant": "Uncensored",
+      "engine": "basalt",
+      "minVersion": "0.7.3",
+      "repo": "da-z/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt",
+      "revision": "df9346313ced45d144e28eb249211f06dfa9b8af",
+      "quant": "NVFP4",
+      "files": [
+        {
+          "name": "Qwen4-35B-A3B-Uncensored-NVFP4.basalt",
+          "size": 34384266313,
+          "sha256": "78007d80d2defb1fb1f574b4a2b361aff6ac26390e14cb3ef029522f75118c53",
+          "role": "main"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "basalt",
+        "Context": 32768,
+        "ContextMax": 1048576,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false,
+        "BasaltKv": "int8",
+        "BasaltVision": "off",
+        "BasaltRouterEnabled": false,
+        "Spec": 4
+      },
+      "evidence": "Publisher tested",
+      "description": "Publisher reports benchmarks on Basalt 0.7.3; same engine family as your existing profile.",
+      "source": "https://huggingface.co/da-z/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt"
+    },
+    {
+      "id": "qwen4-abliterated",
+      "family": "Qwen4 35B A3B",
+      "label": "OrcaRouter abliteration",
+      "variant": "Abliterated",
+      "engine": "basalt",
+      "minVersion": "0.8.0",
+      "repo": "disillusioned/Qwen4-35B-A3B-abliterated-Basalt",
+      "revision": "55ce69879592379c92385300cd005f54bb699e10",
+      "quant": "NVFP4",
+      "files": [
+        {
+          "name": "Qwen4-35B-A3B-abliterated-NVFP4.basalt",
+          "size": 34395800879,
+          "sha256": "bfe508f0f889d0f8c292d23ad803285609a5383adc96669c742edb9ba678c771",
+          "role": "main"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "basalt",
+        "Context": 32768,
+        "ContextMax": 1048576,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false,
+        "BasaltKv": "int8",
+        "BasaltVision": "off",
+        "BasaltRouterEnabled": false,
+        "Spec": 4
+      },
+      "evidence": "Publisher tested",
+      "description": "Calibrated single-file pack with updated MTP and DFlash 2.",
+      "source": "https://huggingface.co/disillusioned/Qwen4-35B-A3B-abliterated-Basalt"
+    },
+    {
+      "id": "qwen4-heretic",
+      "family": "Qwen4 35B A3B",
+      "label": "Heretic 2 edited checkpoint",
+      "variant": "Heretic",
+      "engine": "basalt",
+      "minVersion": "0.7.0",
+      "repo": "Shockem/Qwen4-35B-A3B-Abliterated-NVFP4-Basalt",
+      "revision": "7e622c9c3ccd5e838e897199985a0d3db26e3a40",
+      "quant": "NVFP4",
+      "files": [
+        {
+          "name": "Qwen4-35B-A3B-Abliterated-NVFP4.basalt",
+          "size": 34384266047,
+          "sha256": "e5c3d61bd74de4585e8071d0e9f3635c4a52c4ec9112439b897c7b2c77455531",
+          "role": "main"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "basalt",
+        "Context": 32768,
+        "ContextMax": 1048576,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false,
+        "BasaltKv": "int8",
+        "BasaltVision": "off",
+        "BasaltRouterEnabled": false,
+        "Spec": 4
+      },
+      "evidence": "Publisher tested",
+      "description": "Publisher documents Arbitrary-Rank Ablation and native Basalt format.",
+      "source": "https://huggingface.co/Shockem/Qwen4-35B-A3B-Abliterated-NVFP4-Basalt"
+    },
+    {
+      "id": "qwen4-obliterated-magnitude",
+      "family": "Qwen4 35B A3B",
+      "label": "OBLITERATUS Q4_K_M",
+      "variant": "Obliterated",
+      "engine": "magnitude",
+      "minVersion": "0.3.41",
+      "repo": "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
+      "revision": "97480906a94b213702957732d5ddd62aa19fc510",
+      "quant": "Q4_K_M",
+      "files": [
+        {
+          "name": "gguf/Qwen4-35B-A3B-OBLITERATED-Q4_K_M.gguf",
+          "size": 35521091808,
+          "sha256": "e5af2a09952a692de0b534f4bbc9569f5a60efb4cf0928aa0d745f43c01081fa",
+          "role": "main"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "magnitude",
+        "Context": 32768,
+        "ContextMax": 1048576,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false,
+        "MagnitudeDrafter": "none"
+      },
+      "evidence": "Magnitude family verified; exact pack pending",
+      "description": "The original OBLITERATUS Qwen4 release in Q4_K_M GGUF. Magnitude 0.3.44 advertises qwen4exp; inspect this exact tensor layout before a live run.",
+      "source": "https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED"
+    },
+    {
+      "id": "qwen4-unbound-compact",
+      "family": "Qwen4 35B A3B",
+      "label": "Unbound Compact",
+      "variant": "Uncensored",
+      "engine": "strata-q4-lite",
+      "minVersion": "0.1.76",
+      "repo": "nokeepai/Qwen4-35B-A3B-Unbound-Strata",
+      "revision": "f8dbaf25e718a8d18cd386de8bc4e103eba79b3e",
+      "quant": "Compact + Q4 PLE",
+      "files": [
+        {
+          "name": "Qwen4-35B-A3B-Unbound-Compact.strata",
+          "size": 11489329152,
+          "sha256": "fc4e14c2f7c2fae269152f50611104eb1759eac58b8af8b63a221b715cab6f36",
+          "role": "main"
+        },
+        {
+          "name": "Qwen4-35B-A3B-PLE-Q4.gguf",
+          "size": 11520226288,
+          "sha256": "2d98fe1c307fa80497dfc5e10ac47afddee0154a210f420431fe51831cda2c60",
+          "role": "ple"
+        },
+        {
+          "name": "tokenizer/tokenizer.json",
+          "size": 13305274,
+          "sha256": "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e",
+          "role": "tokenizer"
+        },
+        {
+          "name": "tokenizer/chat_template.jinja",
+          "size": 11897,
+          "sha256": "33d8fe1cbc49b3320af4afe54b00b9cb14dbf26745e2284fa601bbf46eb958e0",
+          "role": "tokenizer"
+        },
+        {
+          "name": "tokenizer/tokenizer_config.json",
+          "size": 8645,
+          "sha256": "316eca8075beddb07a7b31357de252d0a208b9e550d44ec723459e46c8dafda9",
+          "role": "tokenizer"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "strata-q4-lite",
+        "Context": 8192,
+        "ContextMax": 524288,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false,
+        "UseMtp": false,
+        "Kv": "int8",
+        "Spec": 2
+      },
+      "evidence": "Publisher tested",
+      "description": "Publisher verified Compact + Q4 PLE at 8K. Required PLE and tokenizer are included; drafting begins disabled.",
+      "source": "https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Strata"
+    },
+    {
+      "id": "mistral-nano-compact",
+      "family": "Mistral 5 Nano 95B A7B",
+      "label": "Strata Compact",
+      "variant": "Normal",
+      "engine": "strata-nemochonk",
+      "minVersion": "0.1.85",
+      "repo": "strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata",
+      "revision": "d0bfcb0caf0f74feb6537c84bc82a1efff98fb36",
+      "quant": "Compact",
+      "files": [
+        {
+          "name": "NemoChonk-Nano-95B-A7B-Compact.strata",
+          "size": 38153666560,
+          "sha256": "27d479070590101277acbeed0efdc0c525b0ee06bbc5b14d464e208560a60812",
+          "role": "main"
+        },
+        {
+          "name": "tokenizer/tekken.json",
+          "size": 33528416,
+          "sha256": "27aeaa4a09f008272de4fb4636d39e11822ac0fe6b6c7431344a191d8f1bb70c",
+          "role": "tokenizer"
+        },
+        {
+          "name": "tokenizer/tokenizer.json",
+          "size": 22176222,
+          "sha256": "d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3",
+          "role": "tokenizer"
+        },
+        {
+          "name": "tokenizer/chat_template.jinja",
+          "size": 3117,
+          "sha256": "e4e23e1b23855c04f60e1b70371cf91e6d1f925e7e720b816a5df4ec5bcbf093",
+          "role": "tokenizer"
+        },
+        {
+          "name": "tokenizer/generation_config.json",
+          "size": 168,
+          "sha256": "cb53cc295b30798eca63e152db641fd89ef51bc06908fb1d99327d1a90998906",
+          "role": "tokenizer"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "strata-nemochonk",
+        "Context": 32768,
+        "ContextMax": 1048576,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false,
+        "UseMtp": false,
+        "Spec": 0
+      },
+      "evidence": "Publisher tested",
+      "description": "Native compact tier. Best initial Strata memory-fit candidate; text only and drafter off.",
+      "source": "https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata"
+    },
+    {
+      "id": "mistral-nano-ultra",
+      "family": "Mistral 5 Nano 95B A7B",
+      "label": "Strata Ultra",
+      "variant": "Normal",
+      "engine": "strata-nemochonk",
+      "minVersion": "0.1.85",
+      "repo": "strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata",
+      "revision": "d0bfcb0caf0f74feb6537c84bc82a1efff98fb36",
+      "quant": "Ultra",
+      "files": [
+        {
+          "name": "NemoChonk-Nano-95B-A7B-Ultra.strata",
+          "size": 50699124736,
+          "sha256": "ee07f145f15acf958082bae3028c328d13b88d1acc2140597dc1cffc2c84eb1c",
+          "role": "main"
+        },
+        {
+          "name": "tokenizer/tekken.json",
+          "size": 33528416,
+          "sha256": "27aeaa4a09f008272de4fb4636d39e11822ac0fe6b6c7431344a191d8f1bb70c",
+          "role": "tokenizer"
+        },
+        {
+          "name": "tokenizer/tokenizer.json",
+          "size": 22176222,
+          "sha256": "d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3",
+          "role": "tokenizer"
+        },
+        {
+          "name": "tokenizer/chat_template.jinja",
+          "size": 3117,
+          "sha256": "e4e23e1b23855c04f60e1b70371cf91e6d1f925e7e720b816a5df4ec5bcbf093",
+          "role": "tokenizer"
+        },
+        {
+          "name": "tokenizer/generation_config.json",
+          "size": 168,
+          "sha256": "cb53cc295b30798eca63e152db641fd89ef51bc06908fb1d99327d1a90998906",
+          "role": "tokenizer"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "strata-nemochonk",
+        "Context": 32768,
+        "ContextMax": 1048576,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false,
+        "UseMtp": false,
+        "Spec": 0
+      },
+      "evidence": "Publisher tested",
+      "description": "Higher fidelity native tier with heavier RAM/SSD pressure.",
+      "source": "https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata"
+    },
+    {
+      "id": "mistral-nano-basalt",
+      "family": "Mistral 5 Nano 95B A7B",
+      "label": "Basalt native MXFP4",
+      "variant": "Normal",
+      "engine": "basalt",
+      "minVersion": "0.10.0",
+      "repo": "jesdga/Mistral-5-Nano-Basalt",
+      "revision": "3a5683425369909fd2b9cb48fb8793567c6e156b",
+      "quant": "MXFP4",
+      "files": [
+        {
+          "name": "Mistral-5-Nano-Preview-MXFP4.basalt",
+          "size": 59214119810,
+          "sha256": "a4112e8130f4ac34979a4e3b41ef93327786e5cb85a8ccc64d8a25a653fcc200",
+          "role": "main"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "basalt",
+        "Context": 32768,
+        "ContextMax": 1048576,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false,
+        "BasaltKv": "int8",
+        "BasaltVision": "off",
+        "BasaltRouterEnabled": false,
+        "Spec": 4
+      },
+      "evidence": "Publisher tested",
+      "description": "Native expert format; publisher benchmarks are hardware-specific. Larger than 32 GB RAM plus 16 GB VRAM.",
+      "source": "https://huggingface.co/jesdga/Mistral-5-Nano-Basalt"
+    },
+    {
+      "id": "mistral-nano-iq3",
+      "family": "Mistral 5 Nano 95B A7B",
+      "label": "Magnitude IQ3_XXS",
+      "variant": "Normal",
+      "engine": "magnitude",
+      "minVersion": "0.3.41",
+      "repo": "magnitudedev/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+      "revision": "b99721efdfe499cb2bd82ef70085ea26277194a2",
+      "quant": "IQ3_XXS",
+      "files": [
+        {
+          "name": "IQ3_XXS/NemoChonk-Nano-95B-A7B-Preview-IQ3_XXS.gguf",
+          "size": 40992821248,
+          "sha256": "66e38e810a858b559d65dbacbfdbf3ac903f961b0a08358b1ea50725de96b31f",
+          "role": "main"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "magnitude",
+        "Context": 32768,
+        "ContextMax": 1048576,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false,
+        "MagnitudeDrafter": "built-in"
+      },
+      "evidence": "Magnitude family verified; exact pack pending",
+      "description": "Publisher quant; use automatic three-tier placement and text-only inference. Local compatibility still requires qualification.",
+      "source": "https://huggingface.co/magnitudedev/NemoChonk-Nano-95B-A7B-Preview-GGUF"
+    },
+    {
+      "id": "mistral-nano-uncensored-basalt",
+      "family": "Mistral 5 Nano 95B A7B",
+      "label": "Uncensored Basalt MXFP4",
+      "variant": "Uncensored",
+      "engine": "basalt",
+      "minVersion": "0.10.0",
+      "repo": "samurai-hps/NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-Basalt",
+      "revision": "69b312ca995061614b5727211a4f8d3ac8fb228c",
+      "quant": "MXFP4",
+      "files": [
+        {
+          "name": "NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-MTP.basalt",
+          "size": 59214119861,
+          "sha256": "730ca09746d05c22affc0877a7946bef930c34238cb66d5352a9773f0ddea1ed",
+          "role": "main"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "basalt",
+        "Context": 32768,
+        "ContextMax": 1048576,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false,
+        "BasaltKv": "int8",
+        "BasaltVision": "off",
+        "BasaltRouterEnabled": false,
+        "Spec": 4
+      },
+      "evidence": "Publisher tested Basalt 0.10.0",
+      "description": "Publisher tested this exact native uncensored pack under Basalt 0.10.0 on Windows with RTX 5090 and RTX 5070 Ti. Your local memory and throughput need measurement.",
+      "source": "https://huggingface.co/samurai-hps/NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-Basalt"
+    },
+    {
+      "id": "mistral-nano-heretic-iq3",
+      "family": "Mistral 5 Nano 95B A7B",
+      "label": "Heretic IQ3_XXS",
+      "variant": "Heretic",
+      "engine": "magnitude",
+      "minVersion": "0.3.41",
+      "repo": "synthetic0x/NemoChonk-Nano-95B-A7B-Heretic-GGUF",
+      "revision": "94088afb2daffec819dabacb361a96c1e4bbcb08",
+      "quant": "IQ3_XXS",
+      "files": [
+        {
+          "name": "NemoChonk-Nano-95B-A7B-Heretic-IQ3_XXS.gguf",
+          "size": 38759071200,
+          "sha256": "d452d03562f624aa9f477f79e9b08a0da898cb0d9795b37921bed31c471c207c",
+          "role": "main"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "magnitude",
+        "Context": 32768,
+        "ContextMax": 1048576,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false,
+        "MagnitudeDrafter": "built-in"
+      },
+      "evidence": "Magnitude family verified; exact pack pending",
+      "description": "Community imatrix-calibrated Heretic GGUF with built-in MTP. Magnitude recognizes the Mistral 5 family; this exact quant requires runtime validation.",
+      "source": "https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic-GGUF"
+    },
+    {
+      "id": "qwen-9b-normal",
+      "family": "Qwen3.5 9B",
+      "label": "Original instruct weights",
+      "variant": "Normal",
+      "engine": "magnitude",
+      "minVersion": "0.3.41",
+      "repo": "unsloth/Qwen3.5-9B-GGUF",
+      "revision": "3885219b6810b007914f3a7950a8d1b469d598a5",
+      "quant": "Q4_K_M",
+      "files": [
+        {
+          "name": "Qwen3.5-9B-Q4_K_M.gguf",
+          "size": 5680522464,
+          "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+          "role": "main"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "magnitude",
+        "Context": 32768,
+        "ContextMax": 262144,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false
+      },
+      "evidence": "Magnitude family verified; exact pack pending",
+      "description": "Compact dense model for general reasoning and coding; Q4 should fit 16 GB VRAM with context headroom.",
+      "source": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF"
+    },
+    {
+      "id": "qwen-9b-heretic",
+      "family": "Qwen3.5 9B",
+      "label": "Heretic 9B",
+      "variant": "Heretic",
+      "engine": "magnitude",
+      "minVersion": "0.3.41",
+      "repo": "darrellbest/Qwen3.5-9B-Heretic-GGUF",
+      "revision": "e3b3d721343f3bedb938adea3c22ca8363cb3d6c",
+      "quant": "Q4_K_M",
+      "files": [
+        {
+          "name": "Qwen3.5-9B-Heretic-Q4_K_M.gguf",
+          "size": 5780090272,
+          "sha256": "fd964015ec41401cfed42bf4126e0e26669a5b401c13420b771b67bddc8cd2c8",
+          "role": "main"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "magnitude",
+        "Context": 32768,
+        "ContextMax": 262144,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false
+      },
+      "evidence": "Magnitude family verified; exact pack pending",
+      "description": "Publisher reports successful llama-server and Ollama tests; validate this runtime separately.",
+      "source": "https://huggingface.co/darrellbest/Qwen3.5-9B-Heretic-GGUF"
+    },
+    {
+      "id": "gemma-e4b-normal",
+      "family": "Gemma 4 E4B",
+      "label": "Official QAT instruct",
+      "variant": "Normal",
+      "engine": "magnitude",
+      "minVersion": "0.3.41",
+      "repo": "google/gemma-4-E4B-it-qat-q4_0-gguf",
+      "revision": "4b4a2c1d584be7264f87aac328a1bc739ce81b6c",
+      "quant": "QAT Q4_0",
+      "files": [
+        {
+          "name": "gemma-4-E4B_q4_0-it.gguf",
+          "size": 5154941280,
+          "sha256": "676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee",
+          "role": "main"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "magnitude",
+        "Context": 16384,
+        "ContextMax": 131072,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false
+      },
+      "evidence": "Magnitude family verified; exact pack pending",
+      "description": "Official quantization-aware checkpoint for quick everyday tasks; text-first.",
+      "source": "https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf"
+    },
+    {
+      "id": "gemma-e4b-heretic",
+      "family": "Gemma 4 E4B",
+      "label": "Heretic E4B",
+      "variant": "Heretic",
+      "engine": "magnitude",
+      "minVersion": "0.3.41",
+      "repo": "spale04/gemma-4-E4B-it-heretic-GGUF",
+      "revision": "983b679f9013283cb43489ba58cbebad10d816fa",
+      "quant": "Q6_K",
+      "files": [
+        {
+          "name": "gemma-4-E4B-it-heretic-Q6_K.gguf",
+          "size": 6172074688,
+          "sha256": "df829278c671f624aae33987bc13941b5ea367c6de8348a2cac2d08cb184bb76",
+          "role": "main"
+        }
+      ],
+      "profile": {
+        "RuntimeKind": "magnitude",
+        "Context": 16384,
+        "ContextMax": 131072,
+        "ContextSource": "Curated starting context; publisher model ceiling",
+        "ResourceMode": "balanced",
+        "MaxOutputTokens": 4096,
+        "Lan": false
+      },
+      "evidence": "Magnitude family verified; exact pack pending",
+      "description": "Publisher reports Q6 retains quality substantially better than naive Q4; still small on a 16 GB GPU.",
+      "source": "https://huggingface.co/spale04/gemma-4-E4B-it-heretic-GGUF"
+    }
+  ]
+}

@@ -67,6 +67,15 @@ def benchmark_cases(options: dict[str, Any]) -> list[dict[str, Any]]:
     if suite == "throughput":
         return [{"name": "Sustained decode throughput", "prompt": "Write a detailed, technically accurate explanation of local language-model inference. Cover tokenization, prefill, KV cache, autoregressive decoding, sampling and streaming. Use clear numbered sections and continue with useful detail.", "maxTokens": options["maxTokens"], "repeats": repeats}]
     target = options["contextTargetTokens"]
+    if suite == "horizon":
+        # A deterministic check of a dependency chain with relevant facts separated by long context.
+        filler = "Archived record: routine status update; no changes to the active assignments. "
+        padding = (filler * (target * 4 // len(filler) + 1))[:target * 4 - 384]
+        prompt = ("Carry out the following assignment checks. The active item is ALPHA. ALPHA is assigned to group RIVER.\n"
+                  + padding[:len(padding)//2] + "\nRIVER uses the key MAPLE. OAK maps to 73.\n"
+                  + padding[len(padding)//2:] + "\nMAPLE maps to 52. Report only the numeric key for the active item.")
+        return [{"name": "Long-context dependency chain", "prompt": prompt, "maxTokens": 256, "repeats": 1, "expected": "52"},
+                {"name": "Sequential constraint check", "prompt": "Start with 17. Double it, add 8, then divide by 3. Output only the resulting integer.", "maxTokens": 256, "repeats": 1, "expected": "14"}]
     unit = "Local inference benchmark context marker. This sentence is deterministic test input and contains no private user data. "
     prompt = (unit * ((target * 4 // len(unit)) + 1))[:target * 4]
     prompt += "\n\nRead the entire context and reply with exactly: CONTEXT RECEIVED."
@@ -81,7 +90,9 @@ def summarize(results: list[dict[str, Any]], samples: list[dict[str, Any]]) -> d
     gpu_vram = [float(g["vramUsedMiB"]) for s in samples for g in s.get("gpus", []) if isinstance(g.get("vramUsedMiB"), (int, float))]
     cpu = [float(s["cpuPct"]) for s in samples if isinstance(s.get("cpuPct"), (int, float))]
     ram = [float(s["ramUsedPct"]) for s in samples if isinstance(s.get("ramUsedPct"), (int, float))]
+    checks = [x["answerCheck"] for x in results if "answerCheck" in x]
     return {
+        **({"checksPassed": sum(checks), "checksTotal": len(checks)} if checks else {}),
         "medianTtftSeconds": median(ttfts), "p95TtftSeconds": round(sorted(ttfts)[max(0, int((len(ttfts) - 1) * .95))], 3) if ttfts else None,
         "medianDecodeTokensPerSecond": median(tps), "meanDecodeTokensPerSecond": round(statistics.mean(tps), 2) if tps else None,
         "meanWallSeconds": round(statistics.mean(wall), 3) if wall else None, "totalOutputTokens": sum(x["outputTokens"] for x in results),
@@ -148,13 +159,13 @@ class PerformanceLab:
         if not model_id:
             raise ValueError("The running server did not report an exact model ID")
         suite = str(options.get("suite", "quick"))
-        if suite not in {"quick", "throughput", "context"}:
-            raise ValueError("Choose quick, throughput or context benchmark")
+        if suite not in {"quick", "throughput", "context", "horizon"}:
+            raise ValueError("Choose quick, throughput, context or long-context task benchmark")
         repeats = max(1, min(10, int(options.get("repeats", 3))))
         max_tokens = max(16, min(1024, int(options.get("maxTokens", 128))))
         context_target = max(1024, min(65536, int(options.get("contextTargetTokens", 8192))))
-        context_max = int(context.get("contextMax") or 0)
-        if suite == "context" and context_max and context_target + 256 > context_max:
+        context_max = int(context.get("contextConfigured") or context.get("contextMax") or 0)
+        if suite in {"context", "horizon"} and context_max and context_target + 512 > context_max:
             raise ValueError(f"Context test target ({context_target:,}) plus output reserve exceeds this profile's configured context ({context_max:,})")
         with self.lock:
             if self.state.get("running"):
@@ -345,7 +356,7 @@ class PerformanceLab:
             if isinstance(event, dict):
                 yield event
 
-    def _chat_stream(self, base_url: str, model_id: str, prompt: str, max_tokens: int, timeout: int) -> dict[str, Any]:
+    def _chat_stream(self, base_url: str, model_id: str, prompt: str, max_tokens: int, timeout: int, expected: str | None = None) -> dict[str, Any]:
         payload = {"model": model_id, "messages": [{"role": "user", "content": prompt}], "stream": True, "stream_options": {"include_usage": True}, "temperature": 0, "max_tokens": max_tokens}
         if self.cancel_event.is_set():
             raise InterruptedError("Benchmark cancelled")
@@ -366,7 +377,11 @@ class PerformanceLab:
             raise InterruptedError("Benchmark cancelled")
         if not chunks:
             raise RuntimeError("The server completed the stream without returning text content")
-        return stream_metrics(prompt, "".join(chunks), usage, started, first_token, time.perf_counter())
+        text = "".join(chunks)
+        result = stream_metrics(prompt, text, usage, started, first_token, time.perf_counter())
+        if expected is not None:
+            result["answerCheck"] = text.strip() == expected
+        return result
     def _run_cases(self, run_id: str, base_url: str, model_id: str, cases: list[dict[str, Any]], timeout: int) -> list[dict[str, Any]]:
         """One warm-up request, then the measured repeats, for every case."""
         results: list[dict[str, Any]] = []
@@ -378,7 +393,7 @@ class PerformanceLab:
             done += 1
             for index in range(case["repeats"]):
                 self._set(run_id, phase="measuring", message=f"{case['name']} · run {index + 1}/{case['repeats']}", progress=int(done / total * 100))
-                measurement = self._chat_stream(base_url, model_id, case["prompt"], case["maxTokens"], timeout)
+                measurement = self._chat_stream(base_url, model_id, case["prompt"], case["maxTokens"], timeout, case.get("expected"))
                 results.append({"case": case["name"], "iteration": index + 1, **measurement})
                 done += 1
                 self._set(run_id, progress=int(done / total * 100))
@@ -408,7 +423,7 @@ class PerformanceLab:
         self._cpu_last = None
         sampler_stop, sampler = self._start_sampler(run_id, samples)
         try:
-            timeout = REQUEST_TIMEOUT_SECONDS + (int(options["contextTargetTokens"] * CONTEXT_EXTRA_SECONDS_PER_TOKEN) if options["suite"] == "context" else 0)
+            timeout = REQUEST_TIMEOUT_SECONDS + (int(options["contextTargetTokens"] * CONTEXT_EXTRA_SECONDS_PER_TOKEN) if options["suite"] in {"context", "horizon"} else 0)
             results = self._run_cases(run_id, base_url, model_id, benchmark_cases(options), timeout)
             summary = summarize(results, samples)
             record = {
